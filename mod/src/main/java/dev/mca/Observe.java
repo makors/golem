@@ -34,9 +34,9 @@ public final class Observe {
         Level level = p.level();
         JsonObject o = new JsonObject();
         JsonObject pos = new JsonObject();
-        pos.addProperty("x", r(p.getX()));
-        pos.addProperty("y", r(p.getY()));
-        pos.addProperty("z", r(p.getZ()));
+        pos.addProperty("x", Math.round(p.getX() * 100) / 100.0);
+        pos.addProperty("y", Math.round(p.getY() * 100) / 100.0);
+        pos.addProperty("z", Math.round(p.getZ() * 100) / 100.0);
         o.add("pos", pos);
         o.addProperty("block_pos", p.blockPosition().toShortString());
         o.addProperty("facing", Direction.fromYRot(p.getYRot()).getName());
@@ -223,11 +223,15 @@ public final class Observe {
      * Top-down slices around the player: one grid per y level (feet-1 .. feet+2).
      * North is up. '@' is the player, '.' is air, other blocks get a letter from the legend.
      */
+    /** Same block, same letter, for the whole session (so maps from different calls compare at a glance). */
+    static final Map<String, Character> LETTERS = new HashMap<>();
+
     public static JsonObject view(Player p, int radius) {
         Level level = p.level();
         radius = Math.max(2, Math.min(radius, 12));
         BlockPos c = p.blockPosition();
         Map<String, Character> legend = new LinkedHashMap<>();
+        Map<String, Character> letters = LETTERS;
         String alphabet = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
         JsonObject o = new JsonObject();
         o.addProperty("origin", c.toShortString());
@@ -244,8 +248,12 @@ public final class Observe {
                     if (s.getFluidState().is(net.minecraft.tags.FluidTags.WATER) && s.getCollisionShape(level, b).isEmpty()) { sb.append('~'); continue; }
                     if (s.getFluidState().is(net.minecraft.tags.FluidTags.LAVA)) { sb.append('!'); continue; }
                     String n = blockName(s);
-                    Character ch = legend.get(n);
-                    if (ch == null) { ch = alphabet.charAt(Math.min(legend.size(), alphabet.length() - 1)); legend.put(n, ch); }
+                    Character ch;
+                    synchronized (letters) {
+                        ch = letters.get(n);
+                        if (ch == null) { ch = alphabet.charAt(Math.min(letters.size(), alphabet.length() - 1)); letters.put(n, ch); }
+                    }
+                    legend.put(n, ch);
                     sb.append(ch);
                 }
                 sb.append('\n');

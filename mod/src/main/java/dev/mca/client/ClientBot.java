@@ -50,6 +50,8 @@ public final class ClientBot extends Bot {
     BlockPos openedAt;
     private boolean deadReported, wasConnected;
     private float hurtHealth = -1;
+    private ItemStack lastHand;
+    private int lastSlot;
     long connectAttempt;
 
     public ClientBot(String name, EventLog events) { super(name, events); }
@@ -131,6 +133,16 @@ public final class ClientBot extends Bot {
             applyTime();
         }
         if (p.input != input) p.input = input;
+        ItemStack hand = p.getMainHandItem();
+        if (lastHand != null && !lastHand.isEmpty() && lastHand.isDamageableItem() && hand.isEmpty()
+                && p.getInventory().getSelectedSlot() == lastSlot) {
+            JsonObject e = new JsonObject();
+            e.addProperty("item", Observe.itemName(lastHand));
+            events.emit("tool_broke", e);
+            if (script != null) script.note("your " + Observe.itemName(lastHand) + " broke");
+        }
+        lastHand = hand.copy();
+        lastSlot = p.getInventory().getSelectedSlot();
         float hp = p.getHealth();
         if (hurtHealth >= 0 && hp < hurtHealth && runsNormally()) {
             DamageSource src = p.getLastDamageSource();

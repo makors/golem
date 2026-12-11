@@ -224,6 +224,9 @@ public final class LuaScript {
 
     public List<String> logTail() { return new ArrayList<>(log); }
 
+    /** A line from the game itself (tool broke, ...) in the script's log. */
+    public void note(String line) { addLog("GAME: " + line); }
+
     // ------------------------------------------------------------------ API
 
     interface Fn { Varargs call(Varargs a); }

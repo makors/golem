@@ -54,6 +54,9 @@ public final class Progress {
             case "report" -> "report from " + str(e, "script") + ": " + str(e, "kind") + " " + str(e, "message");
             case "note" -> "NOTE: " + str(e, "message");
             case "status" -> "status: " + str(e, "message");
+            case "tool_broke" -> "tool broke: " + str(e, "item");
+            case "connected" -> "client joined " + str(e, "server");
+            case "disconnected" -> "client lost the server " + str(e, "server");
             default -> null;
         };
         if (line != null) append("progress.log", LocalDateTime.now().format(TS) + " [" + gameClock() + "] " + line);

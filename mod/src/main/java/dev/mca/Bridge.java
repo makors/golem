@@ -199,6 +199,7 @@ public final class Bridge {
         JsonElement result = onServer(() -> {
             Bot bot = bot(b);
             bot.lastOutcome = null;
+            if (bot.owner == Bot.Owner.NONE) bot.takeControl("pause", null); // nobody had it: take it implicitly
             if (bot.owner != Bot.Owner.MANUAL) {
                 throw new Bot.ActionError("manual control is not active (owner: " + bot.owner.name().toLowerCase()
                         + (bot.script != null ? ", script " + bot.script.name + " running" : "") + "); call take_control first");

@@ -1,12 +1,14 @@
 # Script API (Lua)
 
-Scripts are Lua 5.2 (LuaJ), sandboxed: no `io`, `os`, `require`, `load`, `debug`, or Java access. A script registers event handlers at the top level; the mod calls them on the server thread, 20 times a second. Keep state in local variables and do **one step per tick**: a handler that loops for long is stopped when it exceeds the instruction budget (default 20,000 instructions per tick, 200,000 for the top level), and you get `budget` with the line number.
+Scripts are Lua 5.2 (LuaJ), sandboxed: no `io`, `os`, `require`, `load`, `debug`, or Java access. A script registers event handlers at the top level; the mod calls them on the client thread of the agent's Minecraft client, 20 times a second (once per game tick). Keep state in local variables and do **one step per tick**: a handler that loops for long is stopped when it exceeds the instruction budget (default 20,000 instructions per tick, 200,000 for the top level), and you get `budget` with the line number.
 
 If a script logs the same line 100 times in a row, the agent gets a `stuck` report (the script keeps running), so don't retry a failing action every tick: back off with `after(ticks, fn)` or pick another target.
 
+When the held tool breaks, the script log gets a line `GAME: your stone_pickaxe broke` and the agent gets a `tool_broke` event.
+
 A script ends when it calls `done(msg)` or `fail(msg)`, throws an error, exceeds its budget, the player dies, or it is stopped. Every end is reported with the reason, the message, and the last 40 log lines.
 
-Actions are the same ones a player has: reach is 4.5 blocks for blocks and 3 for entities, mining takes real time with the held tool, attacks have the real cooldown, crafting needs the ingredients (and a crafting table within reach for 3x3 recipes). Names are item/block ids without `minecraft:` (`oak_log`, `cobblestone`) or tags with `#` (`#logs`, `#planks`, `#swords`).
+Actions are the same ones a player has: reach is 4.5 blocks for blocks and 3 for entities, mining takes real time with the held tool, attacks have the real cooldown, crafting needs the ingredients (and a crafting table within reach for 3x3 recipes). Attacks, mining and using a block aim the crosshair first and fail if something else is under it, just like clicking. Names are item/block ids without `minecraft:` (`oak_log`, `cobblestone`) or tags with `#` (`#logs`, `#planks`, `#swords`).
 
 Actions return a result (truthy) or `nil, "reason"`:
 
@@ -44,10 +46,10 @@ if not ok then log("can't mine: " .. err) end
 | `useOn(x, y, z)` | right-click a block (door, bed, button) |
 | `select(slot)` | hotbar slot 0-8 |
 | `equip(item)` | hold an item (moves it to the hotbar if needed) |
-| `craft(item [, count])` | craft by recipe from the inventory |
+| `craft(item [, count])` | start crafting: opens the table (3x3) or the inventory grid, clicks the recipe in the recipe book, shift-clicks the result until at least `count` items are made (whole recipes: `craft("oak_planks", 6)` makes 8). Takes a few ticks; the result comes in `onJobDone("craft", ok, reason)` or `lastJob()`. Only unlocked recipes work (you unlock one by getting an ingredient). |
 | `toss(item [, count])` | drop items |
-| `openContainer(x, y, z)` | open a chest/barrel/furnace in reach; returns its slots |
-| `containerPut(item [, count, slot])` / `containerTake(item [, count, slot])` | move items (furnace slots: 0 input, 1 fuel, 2 output) |
+| `openContainer(x, y, z)` | right-click a chest/barrel/furnace in reach. The screen opens a few ticks later: `onJobDone("open", ok, reason)`, then `container()` lists the slots |
+| `containerPut(item [, count, slot])` / `containerTake(item [, count, slot])` | move items with real clicks while the screen is open (furnace: put needs slot 0 input or 1 fuel; output is slot 2). Close with `closeContainer()` |
 | `closeContainer()` | |
 | `chat(message)` | say something in chat (max once a second) |
 
@@ -63,6 +65,8 @@ if not ok then log("can't mine: " .. err) end
 | `findBlocks(name, radius, max)` | nearest visible blocks: list of `{x, y, z, block, dist}` (radius ≤ 32; blocks fully hidden behind other blocks are not returned) |
 | `mobs([radius [, hostileOnly]])` | list of `{id, type, hostile, dist, x, y, z, health, in_reach}`, nearest first (default 16, hostile only) |
 | `items([radius])` | dropped items nearby, same shape plus `item` |
+| `container()` | slots of the open container (and furnace progress) |
+| `lastJob()` | `{ok, reason, data}` of the last finished job (walk, mine, use, craft, open) |
 | `time()` | `{day, time_of_day, phase, ticks_until_night, ticks_until_morning, raining}` (night is 13000-23000) |
 | `job()` / `busy()` | description of the current walk/mine/use job, or nil / whether one runs |
 | `attackReady()` | the attack cooldown is full |
