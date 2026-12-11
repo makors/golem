@@ -155,12 +155,19 @@ Each step has a "done" test. Do not start a step before the previous one is done
 
 Skill library, arena, death replays, BlueMap, timelapse, report, then climb the goal ladder.
 
+## Decisions (made while building)
+
+- **Minecraft 1.21.11, Fabric 0.20.1, Carpet 1.4.194, Fabric API 0.141.7, BlueMap 5.16.** 26.x existed, but 1.21.11 is the last version with Mojang mappings in Loom's usual setup and has matching builds of every mod we use. Pinned with checksums in `server/versions.env`.
+- **LuaJ, not GraalJS.** LuaJ is one 1 MB pure-Java jar that loads cleanly inside Fabric's class loader; GraalJS is ~30 MB of polyglot jars with class-loader and native-image concerns. LuaJ gives an exact instruction budget through its debug hook (we count every 100 instructions and throw a `java.lang.Error`, which `pcall` cannot catch), and its sandbox is just "don't load io/os/luajava, remove load/require/debug". Claude writes Lua well. Coroutines are not offered (LuaJ runs them on Java threads, and Minecraft code must stay on the server thread), so scripts are event handlers with state in variables.
+- **Carpet's fake player** (`EntityPlayerMPFake`) is the body; its action pack does look/move/jump. Mining, attacking, placing, using and crafting are implemented in our mod on top of the real `ServerPlayerGameMode`/`Player` methods, with reach and line-of-sight checks, so the server's own rules apply.
+- **One controller at a time** (`none` / `script` / `manual`). Manual actions are rejected unless Claude called `take_control`; taking control pauses (or stops) the script; `release_control` resumes it. Starting a script ends manual control.
+- **Time:** the world is frozen whenever nobody controls the player, runs in real time while a script runs, and in manual control is frozen and stepped per action (`frozen_step`, default) or keeps running (`realtime`).
+- **Claude Code is the client.** The interface is an MCP server (`./mca mcp`, Python, `mcp` SDK 2.x) that talks to the mod's HTTP bridge on 127.0.0.1:25580. No API key needed beyond the user's Claude Code login. `./mca play` runs Claude Code headless (`claude -p ... --continue`) in a user service for unattended runs.
+- **Arena:** a sealed, lit stone room at x=30000 z=30000 in the same world, with a separate test fake player; the main player is made invulnerable while the arena runs because the world has to run too.
+- **Observation:** JSON state (position, vitals, time, inventory, mobs, visible block types with counts and nearest positions) plus a top-down ASCII map on request. Only blocks with an exposed face are reported (no x-ray).
+
 ## Open questions
 
-- **GraalJS or LuaJ?** GraalJS: JS is what the LLM writes best, good sandboxing and resource limits, but a large dependency and its own JVM setup. LuaJ: small, pure Java, easy to embed and to limit instructions with a debug hook, but Lua is a less common target for LLMs and LuaJ is old. Decide in step 2 by trying the instruction budget in both.
-- **Which Minecraft version?** Must be ≥ 1.20.3 for `/tick`. Pick the newest version that has stable Fabric, Fabric API, Carpet (if we use it) and BlueMap releases at the same time.
-- **Carpet or our own fake player?** Depending on Carpet is fastest; owning the code avoids waiting on Carpet updates and lets the mod control the player directly.
-- **Java and the server on NixOS.** Which JDK version the chosen Minecraft needs (recent versions need Java 21), whether to use nixpkgs packages, a flake/devshell, or a downloaded Fabric launcher jar run as a systemd service. Follow `/etc/nixos/AGENTS.md`.
-- **Observation format for the LLM.** How much of the world to describe and how: a list of nearby notable blocks and entities, a small top-down ASCII map, a few slices around the player, or occasional screenshots. Needs to be small enough for many calls per hour and rich enough to plan with.
-- **How the LLM talks to the mod.** RCON, a socket in the mod, or files. Step 2 decides.
-- **Cost and pacing.** How many LLM calls per in-game day, and which model for routine fixes versus big plans.
+- Memory per script: the instruction budget stops runaway loops, but a script can still allocate a lot of memory within its budget. `string.rep` is capped; large tables are not.
+- Hostile-mob perception ignores line of sight (a player would hear them, mostly).
+- Better building tools (place a list of blocks) would help shelters.

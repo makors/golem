@@ -6,7 +6,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 RUN="${MCA_RUN:-$ROOT/run}"
 SRV="$RUN/server"
 UNIT=minecraft-agent
-BRAIN_UNIT=minecraft-agent-brain
+PLAY_UNIT=minecraft-agent-play
 # shellcheck source=server/versions.env
 source "$ROOT/server/versions.env"
 
@@ -90,19 +90,6 @@ TimeoutStopSec=90
 [Install]
 WantedBy=default.target
 EOF
-  cat > "$d/$BRAIN_UNIT.service" <<EOF
-[Unit]
-Description=minecraft-agent: Claude agent loop
-After=$UNIT.service
-Requires=$UNIT.service
-
-[Service]
-WorkingDirectory=$ROOT/agent
-EnvironmentFile=-$RUN/agent.env
-ExecStart=$(command -v uv) run --quiet python -m mca_agent.loop
-Restart=on-failure
-RestartSec=30
-EOF
   systemctl --user daemon-reload
 }
 
@@ -126,19 +113,18 @@ cmd_start() {
 }
 
 cmd_stop() {
-  systemctl --user stop "$BRAIN_UNIT" 2>/dev/null || true
+  systemctl --user stop "$PLAY_UNIT" 2>/dev/null || true
   systemctl --user stop "$UNIT"; echo "stopped"
 }
 
 cmd_status() {
   printf 'server: %s\n' "$(systemctl --user is-active "$UNIT" || true)"
-  printf 'agent:  %s\n' "$(systemctl --user is-active "$BRAIN_UNIT" || true)"
+  printf 'claude: %s\n' "$(systemctl --user is-active "$PLAY_UNIT" 2>/dev/null || echo inactive)"
   [[ -f "$RUN/goal" ]] && printf 'goal:   %s\n' "$(cat "$RUN/goal")"
   if python3 "$ROOT/agent/mca_agent/rcon.py" list >/dev/null 2>&1; then
     python3 "$ROOT/agent/mca_agent/rcon.py" list
   fi
-  local s; s=$(ls -1d "$RUN"/sessions/*/ 2>/dev/null | tail -1 || true)
-  [[ -n $s && -f $s/progress.log ]] && { echo "--- last progress ($s)"; tail -5 "$s/progress.log"; }
+  [[ -f "$SRV/agent-logs/progress.log" ]] && { echo "--- progress (last 8)"; tail -8 "$SRV/agent-logs/progress.log"; }
   return 0
 }
 
@@ -147,16 +133,48 @@ cmd_cmd() { python3 "$ROOT/agent/mca_agent/rcon.py" "$@"; }
 cmd_logs() {
   case "${1:-server}" in
     server) journalctl --user -u "$UNIT" -n 100 -f ;;
-    agent) journalctl --user -u "$BRAIN_UNIT" -n 100 -f ;;
-    *) die "logs server|agent" ;;
+    progress) tail -n 50 -f "$SRV/agent-logs/progress.log" ;;
+    claude) local s; s=$(ls -1d "$RUN"/sessions/*/ 2>/dev/null | tail -1); [[ -n $s ]] || die "no ./mca play session yet"
+            tail -n 20 -f "$s/play.log" ;;
+    *) die "logs server|progress|claude" ;;
   esac
+}
+
+cmd_play() {
+  local goal=${1:-}; local hours=${2:-4}
+  [[ -n $goal ]] || die 'usage: ./mca play "<goal>" [hours]'
+  command -v claude >/dev/null || die "Claude Code (claude) is not installed"
+  systemctl --user is-active -q "$UNIT" || cmd_start
+  systemctl --user is-active -q "$PLAY_UNIT" && die "already playing; ./mca halt first"
+  local dir; dir="$RUN/sessions/$(date +%Y-%m-%d_%H%M)"; mkdir -p "$dir"
+  echo "$goal" > "$RUN/goal"
+  systemctl --user reset-failed "$PLAY_UNIT" 2>/dev/null || true
+  systemd-run --user --quiet --unit="$PLAY_UNIT" --setenv=PATH="$PATH" --setenv=HOME="$HOME" \
+    ${MCA_MODEL:+--setenv=MCA_MODEL="$MCA_MODEL"} "$ROOT/server/play.sh" "$goal" "$hours" "$dir"
+  say "Claude is playing: $goal ($hours h). Watch: ./mca logs progress    Stop: ./mca halt"
+}
+
+cmd_halt() {
+  systemctl --user stop "$PLAY_UNIT" 2>/dev/null && echo "stopped Claude" || echo "Claude was not playing"
+  curl -s -XPOST -d "{\"why\":\"./mca halt\"}" http://127.0.0.1:25580/script/stop >/dev/null 2>&1 || true   # world freezes once nobody controls the player
+}
+
+cmd_report() {
+  local r; r=$(ls -1 "$RUN"/reports/*.md 2>/dev/null | tail -1 || true)
+  if [[ -n $r ]]; then say "Report: $r"; cat "$r"; else echo "no report yet (Claude writes one with write_report)"; fi
+  if [[ -f "$SRV/agent-logs/progress.log" ]]; then
+    echo; say "Progress log (last 30 lines of $SRV/agent-logs/progress.log)"; tail -30 "$SRV/agent-logs/progress.log"
+    echo; printf 'deaths: %s   scripts run: %s   skills: %s\n' \
+      "$(grep -c 'DIED' "$SRV/agent-logs/progress.log")" "$(grep -c 'started$' "$SRV/agent-logs/progress.log")" \
+      "$(ls "$ROOT"/skills/*.lua 2>/dev/null | wc -l)"
+  fi
 }
 
 cmd_reset() {
   local yes=0; for a in "$@"; do [[ $a == --yes ]] && yes=1; done
   [[ $yes == 1 ]] || die "this deletes the world. Run: ./mca reset --yes"
   cmd_stop || true
-  rm -rf "$SRV/world" "$SRV/bluemap/web/maps" "$RUN/agent-state.json"
+  rm -rf "$SRV/world" "$SRV/bluemap/web/maps" "$SRV/agent-logs"
   echo "world deleted; ./mca start makes a new one"
 }
 
@@ -164,19 +182,19 @@ cmd_help() {
   cat <<EOF
 ./mca setup --accept-eula   download server, build the mod, install services
 ./mca start | stop | status
-./mca run "<goal>"          start the agent with a goal (keeps running)
-./mca halt                  stop the agent, keep the server up
+./mca play "<goal>" [hours] Claude plays unattended (headless Claude Code), default 4 h
+./mca halt                  stop Claude, keep the server up (world freezes)
 ./mca report                print the latest session report
 ./mca mcp                   the MCP server (Claude Code runs this; see README)
 ./mca cmd <command>         run a server command, e.g. ./mca cmd tick freeze
-./mca logs [server|agent]
+./mca logs [server|progress|claude]
 ./mca reset --yes           delete the world
 EOF
 }
 
 sub=${1:-help}; shift || true
 case "$sub" in
-  setup|start|stop|status|cmd|logs|reset|help) "cmd_$sub" "$@" ;;
+  setup|start|stop|status|cmd|logs|reset|help|play|halt|report) "cmd_$sub" "$@" ;;
   mcp) exec uv run --quiet --directory "$ROOT/agent" mca-mcp ;;   # stdio MCP server for Claude Code
   build) build_mod; echo "restart the server to load it: ./mca restart" ;;
   restart) systemctl --user restart "$UNIT"; echo "restarting..."; wait_ready; echo "up" ;;
