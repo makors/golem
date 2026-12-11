@@ -38,6 +38,14 @@ Claude's first unattended night in a fresh world, straight from the frames it sa
 
 That run took 37 minutes of real time and cost $4.67.
 
+A longer run, three hours with the goal "build a beautiful starter base", ended on day 8 with this:
+
+<p align="center">
+  <img src="docs/base-front.png" alt="The cabin Claude built: cobblestone foundation, log frame, plank walls, glass windows, stair roof, porch, torches, rose path and a fenced wheat farm" width="640">
+</p>
+
+A cobblestone foundation, an oak log frame, plank walls, six windows of glass it smelted from beach sand, a spruce stair roof with overhangs, a porch, a bed, chests and a furnace inside, a rose-lined path, and a fenced wheat farm watered from a pond. It died three times along the way (a creeper, a spider, a 55-block fall into a ravine) and wrote down a lesson each time. That run cost $42.50.
+
 ## What you need
 
 | | |
@@ -243,9 +251,16 @@ Devin's report from the same test: the saved `chop_logs` skill gave up inside a 
 
 The server, the client and the map all run on your machine and cost nothing. You pay for the agent.
 
-Claude Code bills a run like any other session on your login. The night-1 run above took 37 minutes, 139 turns and **$4.67** on Claude Opus 5.5, as reported by Claude Code. That's two in-game nights, or roughly $7.50 an hour of unattended play.
+Claude Code bills a run like any other session on your login. On Claude Opus 5.5, as reported by Claude Code:
 
-`./mca play` keeps the agent going until the hours you give it run out. When one session ends, it starts the next with "keep playing". So the hours times about $7.50 is your Claude budget, and `./mca halt` stops it any time. `./mca report` adds up what each finished Claude Code session cost; a session you cut off with `./mca halt` isn't counted.
+| Run | Time | Cost | Per hour |
+| --- | --- | --- | --- |
+| survive the first night | 37 min | $4.67 | about $7.50 |
+| build a starter base | 3 h | $42.50 | about $14 |
+
+Longer runs cost more per hour because the conversation grows.
+
+`./mca play` keeps the agent going until the hours you give it run out. When one session ends, it starts the next with "keep playing". So the hours times $7.50 to $14 is your Claude budget, and `./mca halt` stops it any time. `./mca report` adds up what each finished Claude Code session cost; a session you cut off with `./mca halt` isn't counted.
 
 The other agents bill through their own accounts, and `./mca report` shows no cost for them. OpenCode played on its default free model.
 

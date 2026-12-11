@@ -392,7 +392,8 @@ cmd_report() {
     echo; printf 'deaths: %s   scripts run: %s   skills: %s\n' \
       "$(grep -c 'DIED' "$LOGS/progress.log")" "$(grep -c 'started$' "$LOGS/progress.log")" \
       "$(ls "$ROOT"/skills/*.lua 2>/dev/null | wc -l)"
-    local spent; spent=$(cat "$SESSIONS"/*/play.log 2>/dev/null | grep -o 'cost \$[0-9.]*' | tr -d 'cost $' | awk '{s+=$1} END {if (NR) printf "%.2f", s}')
+    # each play.log line is the session's running total, so take the last one per session
+    local spent f; spent=$(for f in "$SESSIONS"/*/play.log; do grep -o 'cost \$[0-9.]*' "$f" 2>/dev/null | tail -1; done | tr -d 'cost $' | awk '{s+=$1} END {if (NR) printf "%.2f", s}')
     [[ -n $spent ]] && printf 'Claude Code cost of ./mca play runs so far: $%s (a run stopped with ./mca halt is not counted)\n' "$spent"
   fi
 }

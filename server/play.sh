@@ -33,6 +33,8 @@ run_agent() { # prompt, continue(0/1)
 run=1
 while (( $(date +%s) < DEADLINE )); do
   left=$(( (DEADLINE - $(date +%s)) / 60 ))
+  # a restart with only minutes left just rewrites the report; the last run already wrote one
+  if (( run > 1 && left < 5 )); then echo "=== $left min left, not restarting" >> play.log; break; fi
   if (( run == 1 )); then prompt=$FIRST; cont=0; else
     prompt="Keep playing toward the goal ($GOAL). About $left minutes of real time are left. Check status and chat first. Before you stop, update the report with write_report."
     cont=1
@@ -40,7 +42,7 @@ while (( $(date +%s) < DEADLINE )); do
   echo "=== run $run ($AGENT), $(date '+%F %T'), $left min left" >> play.log
   run_agent "$prompt" "$cont"
   code=$?
-  # the cost Claude Code reports for this run (the last result line), so ./mca report can add it up
+  # Claude Code's cost so far for this session (with --continue it is a running total, so the last line counts)
   cost=""
   [[ $AGENT == claude ]] && cost=$(grep '"type":"result"' transcript.jsonl 2>/dev/null | tail -1 | python3 -c 'import json,sys; print(json.loads(sys.stdin.read()).get("total_cost_usd", ""))' 2>/dev/null)
   echo "    exit $code${cost:+, cost \$$cost}" >> play.log
