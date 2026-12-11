@@ -1,6 +1,6 @@
--- Chop logs at roughly the player's height (y-2..y+3) within 24 blocks until WANT logs (edit constant). Mines the block named in 'line of sight blocked by X at x,y,z' errors (leaves, leaf_litter), treats a walk 'no path' as OK if the log is now in reach, picks up log drops, skips unreachable logs. Uses wooden_axe if present. 10 logs in ~22 s in a dark-oak/oak forest.
--- saved 2026-12-11 15:48
--- Chop logs within reach-height until WANT logs. Clears leaves/litter blocking line of sight.
+-- Chop logs at roughly the player's height (y-2..y+3) within 24 blocks until WANT logs (edit constant). Mines any blocker named in error coords (leaves, snow, litter — matcher now parses bare 'x, y, z' coords from ANY failure reason, including 'line of sight blocked: the crosshair is on X at x, y, z'), treats a walk 'no path' as OK if the log is now in reach, picks up log drops, skips unreachable logs. Uses wooden_axe if present. Fixed 2026-12-11: previous version's onJobDone regex 'blocked by X at' never matched the real 'line of sight blocked: the crosshair is on X at' error and failed after 12 unparseable errors inside a leaf-dense spruce canopy; the fixed version chopped 4 spruce logs in ~1900 ticks while standing in the canopy.
+-- saved 2026-12-11 19:33
+-- Chop logs at roughly the player's height (y-2..y+3) within 24 blocks until WANT logs (edit constant). Clears blockers named in any error containing coords (leaves, snow, leaf_litter).
 local WANT = 10
 local target, clear = nil, nil
 local bad = {}
@@ -10,7 +10,7 @@ onTick(function()
   t = t + 1
   if count("#logs") >= WANT then done("have " .. count("#logs") .. " logs") end
   if t > 3000 then done("timeout, logs " .. count("#logs")) end
-  if fails > 12 then fail("too many failures") end
+  if fails > 15 then fail("too many failures") end
   if busy() then return end
   local s = self()
   local its = items(6)
@@ -26,7 +26,7 @@ onTick(function()
       if count("wooden_axe") > 0 then equip("wooden_axe") end
       local ok, err = mine(target.x, target.y, target.z)
       if not ok then
-        local x, y, z = tostring(err):match("at (%-?%d+), (%-?%d+), (%-?%d+)")
+        local x, y, z = tostring(err):match("(%-?%d+), (%-?%d+), (%-?%d+)")
         if x then clear = {x=tonumber(x), y=tonumber(y), z=tonumber(z)} else bad[key(target)] = true; target = nil; fails = fails + 1 end
       end
     else walkTo(target.x, target.y, target.z, 2.5) end
@@ -43,11 +43,10 @@ end)
 onJobDone(function(kind, ok, reason)
   if ok then return end
   reason = tostring(reason)
-  local x, y, z = reason:match("blocked by [%w_]+ at (%-?%d+), (%-?%d+), (%-?%d+)")
+  local x, y, z = reason:match("(%-?%d+), (%-?%d+), (%-?%d+)")
   if x then clear = {x=tonumber(x), y=tonumber(y), z=tonumber(z)} return end
   if kind == "walk" and target and canReach(target.x, target.y, target.z) then return end
   log(kind .. " failed: " .. reason)
   if target then bad[key(target)] = true end
   target = nil; fails = fails + 1
 end)
-
