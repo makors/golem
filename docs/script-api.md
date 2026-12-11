@@ -29,7 +29,7 @@ if not ok then log("can't mine: " .. err) end
 | `onDeath(fn())` | just before the script ends because the player died |
 | `after(ticks, fn())` / `every(ticks, fn())` | timers |
 
-Underwater, `state().air` counts down from 300 (15 s); at 0 the player starts drowning, you get a `drowning` event and `onHurt` fires with `drown`. Mining underwater is 5 times slower. Scripts that dig or chase ore should skip blocks next to water and swim up when `air` gets low.
+Underwater, `self().air` counts down from 300 (15 s; it is 300 whenever you can breathe, and `self().inWater` tells you if you are in water); at 0 the player starts drowning, you get a `drowning` event and `onHurt` fires with `drown`. Mining underwater is 5 times slower. Scripts that dig or chase ore should skip blocks next to water and swim up when `air` gets low.
 
 ## Movement and actions
 
