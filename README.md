@@ -258,7 +258,6 @@ Claude Code bills a run like any other session on your login. On Claude Opus 5.5
 | survive the first night | 37 min | $4.67 | about $7.50 |
 | build a starter base | 3 h | $42.50 | about $14 |
 
-Longer runs cost more per hour because the conversation grows.
 
 `./mca play` keeps the agent going until the hours you give it run out. When one session ends, it starts the next with "keep playing". So the hours times $7.50 to $14 is your Claude budget, and `./mca halt` stops it any time. `./mca report` adds up what each finished Claude Code session cost; a session you cut off with `./mca halt` isn't counted.
 
