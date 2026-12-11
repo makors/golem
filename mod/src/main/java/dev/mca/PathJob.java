@@ -54,6 +54,31 @@ public final class PathJob implements Job {
     public String describe() { return "walking to " + goal.toShortString() + " (step " + index + "/" + path.size() + ")"; }
 
     public Outcome tick(Bot bot, Player p) {
+        Outcome o = step(bot, p);
+        if (o != null) bot.sneak(false);
+        return o;
+    }
+
+    /**
+     * True if a block next to the feet (diagonals too) has no floor within 4 blocks: a cliff or ravine edge.
+     * The planned path never drops more than 3, but walking momentum and cut corners can carry the player over.
+     */
+    static boolean nearCliff(net.minecraft.world.level.Level level, BlockPos feet) {
+        for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
+            if (dx == 0 && dz == 0) continue;
+            BlockPos side = feet.offset(dx, 0, dz);
+            if (!Pathfinder.passable(level, side) || !Pathfinder.passable(level, side.above())) continue;
+            boolean floor = false;
+            for (int k = 1; k <= 4 && !floor; k++) {
+                BlockPos b = side.below(k);
+                floor = Pathfinder.water(level, b) || !level.getBlockState(b).getCollisionShape(level, b).isEmpty();
+            }
+            if (!floor) return true;
+        }
+        return false;
+    }
+
+    private Outcome step(Bot bot, Player p) {
         ticks++;
         if (p.onGround() && done.reached(p.blockPosition())) return new Outcome(true, "arrived");
         if (index >= path.size()) {
@@ -80,6 +105,8 @@ public final class PathJob implements Job {
         float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
         bot.look(yaw, 0);
         bot.setMove(1, 0);
+        // sneak along cliff edges (sneaking never walks off a ledge), except on a planned step down
+        bot.sneak(p.onGround() && dy > -0.5 && nearCliff(p.level(), p.blockPosition()));
         boolean inWater = p.isInWater();
         if (inWater && dy >= -0.3) bot.jumpOnce();
         else if (p.onGround() && ((dy > 0.5 && horiz < 1.6) || (p.horizontalCollision && dy > -0.5))) bot.jumpOnce();
@@ -93,5 +120,5 @@ public final class PathJob implements Job {
         return null;
     }
 
-    public void cancel(Bot bot, Player p) { bot.setMove(0, 0); }
+    public void cancel(Bot bot, Player p) { bot.setMove(0, 0); bot.sneak(false); }
 }
