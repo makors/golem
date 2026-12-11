@@ -17,7 +17,6 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
-import java.io.RandomAccessFile;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -30,7 +29,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * A read-only live view for people: the agent's screen as an MJPEG stream, plus its status and progress log
- * over server-sent events, on MCA_VIEW_ADDR (default 127.0.0.1:8101). Frames are only captured while someone watches.
+ * as plain text polled every second, on MCA_VIEW_ADDR (default 127.0.0.1:8101). Frames are only captured while someone watches.
  */
 final class LiveView {
     private LiveView() {}
@@ -41,7 +40,7 @@ final class LiveView {
             img{display:block;width:100%;height:72vh;object-fit:contain;background:#000;image-rendering:pixelated}
             #s{padding:6px 10px;background:#2a2a2d;color:#fff}pre{margin:0;padding:8px 10px;height:calc(28vh - 30px);overflow:auto;white-space:pre-wrap}</style>
             <img src=stream onerror="setTimeout(()=>this.src='stream?'+Date.now(),2000)"><div id=s>connecting</div><pre id=l></pre>
-            <script>const e=new EventSource('log');e.addEventListener('status',m=>s.textContent=m.data);e.onmessage=m=>l.prepend(m.data+'\\n')</script>
+            <script>setInterval(()=>fetch('status').then(r=>r.text()).then(t=>{const a=t.split('\\n');s.textContent=a.shift();l.textContent=a.reverse().join('\\n')}).catch(()=>s.textContent='offline'),1000)</script>
             """;
 
     static final AtomicInteger viewers = new AtomicInteger();
@@ -63,7 +62,7 @@ final class LiveView {
             http.setExecutor(Executors.newCachedThreadPool(r -> daemon(r, "mca-view")));
             http.createContext("/", LiveView::page);
             http.createContext("/stream", LiveView::stream);
-            http.createContext("/log", LiveView::log);
+            http.createContext("/status", LiveView::statusText);
             http.start();
             ScheduledExecutorService tick = Executors.newSingleThreadScheduledExecutor(r -> daemon(r, "mca-view-capture"));
             tick.scheduleAtFixedRate(() -> { try { capture(); } catch (Throwable t) { warn(t); inFlight.set(false); } }, 0, 1000 / fps, TimeUnit.MILLISECONDS);
@@ -158,42 +157,19 @@ final class LiveView {
         }
     }
 
-    /** Server-sent events: the last 30 progress lines, then new ones as they are written, and a status line every second. */
-    static void log(HttpExchange x) throws IOException {
-        x.getResponseHeaders().set("Content-Type", "text/event-stream");
-        x.getResponseHeaders().set("Cache-Control", "no-store");
-        x.sendResponseHeaders(200, 0);
+    /** Plain text: the status line, then the last 40 progress-log lines (oldest first). Polled by the page every second. */
+    static void statusText(HttpExchange x) throws IOException {
+        StringBuilder sb = new StringBuilder(status());
         Path file = Paths.get(McaMod.env("MCA_LOG_DIR", "agent-logs")).resolve("progress.log");
-        try (OutputStream o = x.getResponseBody()) {
-            long pos = 0;
-            if (Files.exists(file)) {
-                List<String> all = Files.readAllLines(file, StandardCharsets.UTF_8);
-                for (String l : all.subList(Math.max(0, all.size() - 30), all.size())) send(o, null, l);
-                pos = Files.size(file);
-            }
-            while (true) {
-                send(o, "status", status());
-                if (Files.exists(file) && Files.size(file) > pos) {
-                    try (RandomAccessFile f = new RandomAccessFile(file.toFile(), "r")) {
-                        f.seek(pos);
-                        byte[] buf = new byte[(int) (f.length() - pos)];
-                        f.readFully(buf);
-                        pos = f.length();
-                        for (String l : new String(buf, StandardCharsets.UTF_8).split("\n")) if (!l.isBlank()) send(o, null, l);
-                    }
-                } else if (Files.exists(file) && Files.size(file) < pos) pos = 0;   // the log was reset
-                o.flush();
-                Thread.sleep(1000);
-            }
-        } catch (IOException | InterruptedException ignored) {
-        } finally {
-            x.close();
+        if (Files.exists(file)) {
+            List<String> all = Files.readAllLines(file, StandardCharsets.UTF_8);
+            for (String l : all.subList(Math.max(0, all.size() - 40), all.size())) sb.append('\n').append(l);
         }
-    }
-
-    static void send(OutputStream o, String event, String data) throws IOException {
-        String s = (event != null ? "event: " + event + "\n" : "") + "data: " + data.replace("\n", " ") + "\n\n";
-        o.write(s.getBytes(StandardCharsets.UTF_8));
+        byte[] b = sb.toString().getBytes(StandardCharsets.UTF_8);
+        x.getResponseHeaders().set("Content-Type", "text/plain; charset=utf-8");
+        x.getResponseHeaders().set("Cache-Control", "no-store");
+        x.sendResponseHeaders(200, b.length);
+        try (OutputStream o = x.getResponseBody()) { o.write(b); }
     }
 
     static String status() {
