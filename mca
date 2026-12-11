@@ -254,6 +254,7 @@ MCA_VIEW_ADDR=127.0.0.1:$((8110 + n))
 MCA_LOG_DIR=$d/agent-logs
 MCA_FRAMES_DIR=$d/frames
 MCA_MC_DIR=$d/game
+MCA_MAX_FPS=${MCA_MAX_FPS:-5}
 EOF
       [[ -n ${MCA_SERVER:-} ]] && echo "MCA_SERVER=$MCA_SERVER" >> "$d/env"
       echo "$agent" > "$d/agent"
