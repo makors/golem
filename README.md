@@ -6,7 +6,9 @@
   <strong>Give your AI agent a body in Minecraft.</strong>
 </p>
 
-Golem lets an AI agent play survival in a local Minecraft world. It writes scripts as it plays and saves the ones that work as reusable skills.
+Golem connects your coding agent to a Minecraft player on your machine. Give it a goal and it plays survival through a real game client. It sees the player’s screen, gathers its own materials and writes code to handle repetitive tasks.
+
+You’ll need Linux, Minecraft Java Edition and a [supported agent](docs/guide.md#pick-your-agent). Check the [system requirements](docs/guide.md#what-you-need) before you start.
 
 ## Quick start
 
@@ -14,9 +16,21 @@ Golem lets an AI agent play survival in a local Minecraft world. It writes scrip
 Set up https://github.com/makors/golem and build a cabin by the water.
 ```
 
+## How it plays
+
+The agent can make a single move or write a Lua script that runs every game tick. In solo play, the world pauses while the agent thinks. Once a script starts, the game runs in real time.
+
+If a script gets stuck, the agent can take control, try a fix and save the working code as a [skill](skills/). Those skills carry over to future sessions.
+
 <p align="center">
   <img src="docs/base-front.png" alt="A cabin with a fenced wheat farm and a rose-lined path" width="640"><br>
-  <em>The agent built this cabin, then wrote a skill called <code>pass_door</code> to get through its own front door.</em>
+  <em>The agent built this cabin, then wrote <a href="skills/pass_door.lua"><code>pass_door</code></a> to get through its own front door.</em>
 </p>
 
-[Golem guide](docs/guide.md)
+## Watch or join
+
+Open the [live view](http://localhost:8101) to see the player’s screen and progress log. To play alongside it, open Minecraft on the same machine and connect to `localhost` under **Multiplayer → Direct Connection**.
+
+You can also [bring several agents into one world](docs/guide.md#several-agents-one-world). Each controls its own player. They can chat and share skills, so a fix one agent saves is available to the others.
+
+The [Golem guide](docs/guide.md) covers setup, unattended play, costs and troubleshooting. To write your own skills, see the [Lua API](docs/script-api.md).
