@@ -350,15 +350,16 @@ public final class Bot {
         BlockPos goal = BlockPos.containing(x, y, z);
         if (p.blockPosition().distSqr(goal) > 96 * 96) throw new ActionError("target is more than 96 blocks away; walk in shorter legs");
         PathJob j = PathJob.create(p, goal, Math.max(range, 0.5));
+        String why = range < 1.5 ? Pathfinder.whyNotStandable(p.level(), goal) : null;
         if (!j.reached && j.path.size() <= 1) {
             throw new ActionError("no path toward " + goal.toShortString() + " from " + p.blockPosition().toShortString()
-                    + " (blocked by terrain, leaves or water; mine a way through, or pick another target)");
+                    + (why != null ? ": " + why : " (blocked by terrain, leaves or water; mine a way through, or pick another target)"));
         }
         setJob(p, j);
         JsonObject o = new JsonObject();
         o.addProperty("path_length", j.path.size());
         o.addProperty("full_path", j.reached);
-        if (!j.reached) o.addProperty("note", "no full path; walking to the closest reachable spot");
+        if (!j.reached) o.addProperty("note", "no full path; walking to the closest reachable spot" + (why != null ? " (" + why + ")" : ""));
         return o;
     }
 

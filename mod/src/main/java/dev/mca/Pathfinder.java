@@ -37,6 +37,17 @@ public final class Pathfinder {
         return level.getBlockState(p).getFluidState().is(FluidTags.WATER);
     }
 
+    /** Why a player cannot stand with feet at p, or null if it can. */
+    public static String whyNotStandable(ServerLevel level, BlockPos p) {
+        if (!passable(level, p)) return "the feet block " + p.toShortString() + " is " + Observe.blockName(level.getBlockState(p));
+        if (!passable(level, p.above())) return "the head block " + p.above().toShortString() + " is " + Observe.blockName(level.getBlockState(p.above())) + " (a player needs 2 blocks of space)";
+        if (water(level, p)) return null;
+        BlockState below = level.getBlockState(p.below());
+        if (dangerous(below)) return "the floor " + p.below().toShortString() + " is " + Observe.blockName(below);
+        if (below.getCollisionShape(level, p.below()).isEmpty()) return "there is no floor at " + p.below().toShortString() + " (" + Observe.blockName(below) + ")";
+        return null;
+    }
+
     /** Can a player stand with feet at p? */
     public static boolean standable(ServerLevel level, BlockPos p) {
         if (!passable(level, p) || !passable(level, p.above())) return false;

@@ -59,7 +59,9 @@ public final class PathJob implements Job {
         EntityPlayerActionPack ap = bot.pack(p);
         if (p.onGround() && done.reached(p.blockPosition())) return new Outcome(true, "arrived");
         if (index >= path.size()) {
-            return reached ? new Outcome(true, "arrived") : new Outcome(false, "no path to " + goal.toShortString() + "; stopped at the closest reachable spot");
+            if (reached) return new Outcome(true, "arrived");
+            String why = range < 1.5 ? Pathfinder.whyNotStandable(p.level(), goal) : null;
+            return new Outcome(false, "no path to " + goal.toShortString() + "; stopped at the closest reachable spot" + (why != null ? " (" + why + ")" : ""));
         }
         BlockPos node = path.get(index);
         Vec3 target = Vec3.atBottomCenterOf(node);
