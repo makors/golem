@@ -1,4 +1,4 @@
-# Script API (Lua)
+# Golem Lua API
 
 Scripts are Lua 5.2 (LuaJ), sandboxed: no `io`, `os`, `require`, `load`, `debug`, or Java access. A script registers event handlers at the top level; the mod calls them on the client thread of the agent's Minecraft client, 20 times a second (once per game tick). Keep state in local variables and do **one step per tick**: a handler that loops for long is stopped when it exceeds the instruction budget (default 20,000 instructions per tick, 200,000 for the top level), and you get `budget` with the line number.
 

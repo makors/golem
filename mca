@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# mca: minecraft-agent control script. Run `./mca help`.
+# mca: Golem control script. Run `./mca help`.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -130,7 +130,7 @@ install_units() {
   local d="$HOME/.config/systemd/user"; mkdir -p "$d"
   cat > "$d/$UNIT.service" <<EOF
 [Unit]
-Description=minecraft-agent: Minecraft server
+Description=Golem • Minecraft server
 
 [Service]
 WorkingDirectory=$SRV
@@ -146,7 +146,7 @@ WantedBy=default.target
 EOF
   cat > "$d/$CLIENT_UNIT.service" <<EOF
 [Unit]
-Description=minecraft-agent: the agent's Minecraft client ($BOT_NAME)
+Description=Golem • the agent's Minecraft client ($BOT_NAME)
 After=$UNIT.service
 
 [Service]
@@ -164,7 +164,7 @@ EOF
   # extra bodies (./mca body add): one instance per body, settings in run/bodies/<Name>/env
   cat > "$d/minecraft-agent-client@.service" <<EOF
 [Unit]
-Description=minecraft-agent: extra agent body %i
+Description=Golem • extra agent body %i
 After=$UNIT.service
 
 [Service]
@@ -425,6 +425,8 @@ cmd_timelapse() { # stitch the saved POV frames of one day into a video
 
 cmd_help() {
   cat <<EOF
+Golem · Minecraft for coding agents
+
 ./mca setup --accept-eula   download server, build the mod, install services
 ./mca start | stop | status
 ./mca play [--agent claude|codex|opencode|devin] "<goal>" [hours]

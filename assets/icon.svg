@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="14" fill="#d97706"/>
-  <text x="32" y="32" dy="0.35em" text-anchor="middle" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="26" font-weight="600" fill="#ffffff">MA</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-8 -8 80 80" role="img" aria-label="Golem glyph" fill="#f1f4eb" fill-rule="evenodd">
+  <rect x="-8" y="-8" width="80" height="80" rx="16" fill="#14171c"/>
+  <path d="M32 1 57 14.5 45 21 32 14 16 23V43L32 52 49 43V36L32 45 21 39 60 18V48L32 63 4 48V16Z"/>
 </svg>

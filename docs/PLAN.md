@@ -1,6 +1,6 @@
-# Plan
+# Golem design notes
 
-The design of minecraft-agent, for whoever (human or agent) picks this up with no other context. When a decision here changes, update this file in the same commit.
+The design of Golem, for whoever (human or agent) picks this up with no other context. When a decision here changes, update this file in the same commit.
 
 ## Goal
 

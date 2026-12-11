@@ -1,4 +1,4 @@
-"""MCP server: lets Claude Code (or any MCP client) play Minecraft through the minecraft-agent mod.
+"""MCP server: lets Claude Code (or any MCP client) play Minecraft through the Golem mod.
 
 The body is a real Minecraft client (run by ./mca start). Two ways to act, one body:
   * scripts: Lua programs that run inside the client every tick (fast, unattended)

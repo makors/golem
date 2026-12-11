@@ -1,53 +1,45 @@
 <p align="center">
-  <img src="docs/hero.png" alt="minecraft-agent" width="100%">
+  <img src="docs/hero.png" alt="Golem — Give your agent a body." width="100%">
 </p>
 
 <p align="center">
-  <b>Leave it running. Come back to a world.</b><br>
-  An AI coding agent plays survival Minecraft in a real game client on your own machine while you're away.
-</p>
-
-<p align="center">
-  <img alt="Minecraft" src="https://img.shields.io/badge/Minecraft-Java%201.21.11-2a2a2d?style=flat-square&labelColor=171718&color=2a2a2d">
-  <img alt="Agents" src="https://img.shields.io/badge/agents-Claude%20Code%20%C2%B7%20OpenCode%20%C2%B7%20Devin%20%C2%B7%20Codex-2a2a2d?style=flat-square&labelColor=171718&color=2a2a2d">
-  <img alt="Body" src="https://img.shields.io/badge/body-real%20Fabric%20client-2a2a2d?style=flat-square&labelColor=171718&color=2a2a2d">
-  <img alt="Scripts" src="https://img.shields.io/badge/scripts-Lua-2a2a2d?style=flat-square&labelColor=171718&color=2a2a2d">
-  <img alt="Platform" src="https://img.shields.io/badge/platform-Linux-2a2a2d?style=flat-square&labelColor=171718&color=2a2a2d">
+  <strong>Play Minecraft survival with Claude Code, Codex, OpenCode or Devin.</strong><br>
+  Minecraft Java 1.21.11 &nbsp;·&nbsp; Linux &nbsp;·&nbsp; Fabric &nbsp;·&nbsp; MCP &nbsp;·&nbsp; Lua
 </p>
 
 <p align="center">
   <a href="#quick-start">Quick start</a> &nbsp;·&nbsp;
   <a href="#pick-your-agent">Agents</a> &nbsp;·&nbsp;
-  <a href="#check-on-it">Check on it</a> &nbsp;·&nbsp;
-  <a href="#what-you-come-back-to">Come back</a> &nbsp;·&nbsp;
-  <a href="#several-agents-one-world">Several agents</a> &nbsp;·&nbsp;
+  <a href="#live-view">Live view</a> &nbsp;·&nbsp;
+  <a href="#reports-and-timelapses">Reports</a> &nbsp;·&nbsp;
+  <a href="#several-agents-one-world">Co-op</a> &nbsp;·&nbsp;
   <a href="#what-it-costs">Costs</a> &nbsp;·&nbsp;
   <a href="#troubleshooting">Troubleshooting</a> &nbsp;·&nbsp;
   <a href="#how-it-works">How it works</a>
 </p>
 
-<br>
+**Golem** gives a coding agent control of a player in a local Minecraft world. Give it a goal like “build a cabin by the water” and watch it gather materials, craft tools and build through a real game client.
 
-minecraft-agent runs a local server and a Fabric client on Linux. The client is the agent's body. Claude Code, OpenCode, Devin or Codex sees the player's screen, writes Lua scripts and saves the ones that work. If a script gets stuck, the agent can take over one move at a time.
+The agent sees the player’s screen and writes Lua scripts to do things like chop trees. If a script gets stuck, the agent can take over one move at a time, fix the code and save it as a skill. In solo play, the world pauses while the agent thinks.
 
-In solo play, the world pauses between actions while the agent thinks. You can watch live, join the world or come back later for the report and timelapse.
+## From spawn to shelter
 
-Claude's first unattended night in a fresh world, straight from the frames it saved:
+Claude’s first run took 37 minutes and cost $4.67. These four frames show how it recovered after drowning in a lake.
 
 | Day 1, 08:30 | Day 1, 14:00 | Day 1, 18:30 | Day 2, 10:15 |
 | --- | --- | --- | --- |
-| <img src="docs/play-stone.jpg" width="200"> | <img src="docs/play-died.jpg" width="200"> | <img src="docs/play-dusk.jpg" width="200"> | <img src="docs/play-base.jpg" width="200"> |
+| <img src="docs/play-stone.jpg" alt="Mining a stone tunnel" width="200"> | <img src="docs/play-died.jpg" alt="Drowning after following coal into a lake" width="200"> | <img src="docs/play-dusk.jpg" alt="Sealing the shelter at dusk" width="200"> | <img src="docs/play-base.jpg" alt="A bed inside the stone shelter" width="200"> |
 | logs, a table, a pickaxe, then a stone tunnel | a mining script followed coal into a lake and drowned | started over, dug a stone room, sealed in at dusk | survived the night, hunted sheep, cooked mutton, made a bed |
 
-That run took 37 minutes of real time and cost $4.67.
+### The starter base
 
-A longer run, three hours with the goal "build a beautiful starter base", ended on day 8 with this:
+In a separate run, Claude had three hours to build a starter base. By day eight it had a cabin, a rose-lined path and a fenced wheat farm. The run cost $42.50.
 
 <p align="center">
   <img src="docs/base-front.png" alt="The cabin Claude built: cobblestone foundation, log frame, plank walls, glass windows, stair roof, porch, torches, rose path and a fenced wheat farm" width="640">
 </p>
 
-A cobblestone foundation, an oak log frame, plank walls, six windows of glass it smelted from beach sand, a spruce stair roof with overhangs, a porch, a bed, chests and a furnace inside, a rose-lined path, and a fenced wheat farm watered from a pond. It died three times along the way (a creeper, a spider, a 55-block fall into a ravine) and wrote down a lesson each time. That run cost $42.50.
+Claude smelted beach sand for the six windows and cut spruce stairs for the roof. It died three times along the way, once in a 55-block fall into a ravine, and wrote down a lesson after each death.
 
 ## What you need
 
@@ -65,8 +57,8 @@ A cobblestone foundation, an oak log frame, plank walls, six windows of glass it
 This example uses Claude Code. For another CLI, use the [matching connect and play commands](#pick-your-agent) below. The setup flag accepts the [Minecraft EULA](https://aka.ms/MinecraftEULA).
 
 ```bash
-git clone https://github.com/makors/minecraft-agent
-cd minecraft-agent
+git clone https://github.com/makors/golem
+cd golem
 ./mca setup --accept-eula     # download the game, build the mod and install user services
 ./mca start                   # start the server and wait for the client to join
 ./mca connect claude          # register this player's MCP tools with Claude Code
@@ -84,10 +76,10 @@ Open **[the live view](http://localhost:8101)** to watch. The agent runs in a sy
 For an interactive game instead, start `claude` after connecting and tell it:
 
 ```
-Use the minecraft-agent tools to play. Goal: survive the first night. Keep going without asking me.
+Use your Minecraft tools to gather wood, build a shelter and survive the first night.
 ```
 
-Run `./mca help` for common commands.
+Run `./mca help` for common commands. Golem keeps the original `minecraft-agent` identifier for MCP tools and systemd services.
 
 ## Pick your agent
 
@@ -106,7 +98,7 @@ Claude Code, OpenCode and Devin have played unattended. Codex tool registration 
 
 For another MCP client, register `./mca mcp` as a stdio server.
 
-## Check on it
+## Live view
 
 Open **http://localhost:8101** for the live view: the agent's screen as it plays, what it's doing, and the progress log as it's written. It's one small page with an MJPEG stream.
 
@@ -128,9 +120,9 @@ You can also join the same world from your own Minecraft on that machine: **Mult
 
 The client saves a frame about every 3 seconds during play, including manual steps. The timelapse skips frozen stretches. Use `./mca timelapse YYYY-MM-DD` for an earlier day.
 
-## What you come back to
+## Reports and timelapses
 
-`play` asks the agent to write a report before it stops. This is the one from the run in the table above, trimmed:
+`play` asks the agent to write a report before it stops. This is the one from Claude’s first survival run, trimmed:
 
 ```
 $ ./mca report
@@ -344,13 +336,14 @@ The script API is in [docs/script-api.md](docs/script-api.md). The design, the l
 | `agent/` | the MCP server (Python) |
 | `server/` | pinned versions, server and client settings, the client launcher, the unattended play loop, the agent skins |
 | `skills/` | Lua scripts the agents saved because they worked |
-| `docs/` | script API, design notes, screenshots, logo and banner |
+| `docs/` | script API, design notes, screenshots, Glyph and banner |
+| `assets/` | Golem app icon and wordmark |
 | `run/` | made by setup, ignored by git: the world, the client, logs, frames, reports, sessions |
 
 <br>
 
 <p align="center">
-  <img src="docs/logo.svg" alt="minecraft-agent" width="40">
+  <img src="assets/icon.svg" alt="Golem" width="40">
   <br>
   <sub>No villagers were harmed. Several sheep were.</sub>
 </p>

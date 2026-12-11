@@ -50,7 +50,7 @@ public final class Bridge {
         http.setExecutor(Executors.newFixedThreadPool(8, r -> { Thread t = new Thread(r, "mca-bridge"); t.setDaemon(true); return t; }));
         http.createContext("/", this::handle);
         http.start();
-        McaMod.LOG.info("minecraft-agent bridge listening on 127.0.0.1:{}", port);
+        McaMod.LOG.info("Golem bridge listening on 127.0.0.1:{}", port);
     }
 
     public void stop() { if (http != null) http.stop(0); }

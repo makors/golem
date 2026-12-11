@@ -35,11 +35,15 @@ final class LiveView {
     private LiveView() {}
 
     static final String PAGE = """
-            <!doctype html><meta name=viewport content="width=device-width"><title>minecraft-agent</title>
-            <style>body{margin:0;background:#171718;color:#ccc;font:13px ui-monospace,monospace}
+            <!doctype html><meta name=viewport content="width=device-width"><title>Golem · Live view</title>
+            <style>body{margin:0;background:#14171c;color:#f1f4eb;font:13px ui-monospace,monospace}
             img{display:block;width:100%;height:72vh;object-fit:contain;background:#000;image-rendering:pixelated}
-            #s{padding:6px 10px;background:#2a2a2d;color:#fff}pre{margin:0;padding:8px 10px;height:calc(28vh - 30px);overflow:auto;white-space:pre-wrap}</style>
-            <img src=stream onerror="setTimeout(()=>this.src='stream?'+Date.now(),2000)"><div id=s>connecting</div><pre id=l></pre>
+            header{display:flex;align-items:center;gap:10px;padding:6px 10px;background:#263932}
+            b{color:#98efbb}#s{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}pre{margin:0;padding:8px 10px;height:calc(28vh - 30px);overflow:auto;white-space:pre-wrap}</style>
+            <img src=stream onerror="setTimeout(()=>this.src='stream?'+Date.now(),2000)"><header>
+            <svg width="16" height="16" viewBox="0 0 64 64" fill="#f1f4eb" aria-hidden="true">
+            <path d="M32 1 57 14.5 45 21 32 14 16 23V43L32 52 49 43V36L32 45 21 39 60 18V48L32 63 4 48V16Z"/>
+            </svg><b>Golem</b><span id=s>connecting</span></header><pre id=l></pre>
             <script>setInterval(()=>fetch('status').then(r=>r.text()).then(t=>{const a=t.split('\\n');s.textContent=a.shift();l.textContent=a.reverse().join('\\n')}).catch(()=>s.textContent='offline'),1000)</script>
             """;
 

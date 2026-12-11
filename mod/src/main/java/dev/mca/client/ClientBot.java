@@ -81,7 +81,7 @@ public final class ClientBot extends Bot {
         connectAttempt = System.currentTimeMillis();
         String addr = serverAddress();
         ConnectScreen.startConnecting(new TitleScreen(), mc, ServerAddress.parseString(addr),
-                new ServerData("minecraft-agent", addr, ServerData.Type.OTHER), false, null);
+                new ServerData("Golem", addr, ServerData.Type.OTHER), false, null);
     }
 
     @Override public JsonObject respawn() {

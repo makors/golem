@@ -9,27 +9,25 @@
 <head>
 <meta charset="utf-8">
 <style>
-  html, body { margin: 0; width: 1600px; height: 640px; overflow: hidden; background: #171718; }
+  html, body { margin: 0; width: 1600px; height: 640px; overflow: hidden; background: #14171c; }
   svg { display: block; }
-  .name { font-family: "Helvetica Neue", "Noto Sans", Arial, sans-serif; font-weight: 700; letter-spacing: -1.5px; }
   .tag  { font-family: "Helvetica Neue", "Noto Sans", Arial, sans-serif; font-weight: 400; }
-  .mono { font-family: "Noto Sans Mono", "DejaVu Sans Mono", monospace; }
 </style>
 </head>
 <body>
 <svg id="hero" xmlns="http://www.w3.org/2000/svg" width="1600" height="640" viewBox="0 0 1600 640">
   <defs>
     <radialGradient id="glow" cx="1130" cy="330" r="560" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#2a2a2d" stop-opacity="0.95"/>
-      <stop offset="1" stop-color="#171718" stop-opacity="0"/>
+      <stop offset="0" stop-color="#263932" stop-opacity="0.95"/>
+      <stop offset="1" stop-color="#14171c" stop-opacity="0"/>
     </radialGradient>
     <radialGradient id="sunGlow">
-      <stop offset="0" stop-color="#f0a23b" stop-opacity="0.35"/>
-      <stop offset="1" stop-color="#f0a23b" stop-opacity="0"/>
+      <stop offset="0" stop-color="#98efbb" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#98efbb" stop-opacity="0"/>
     </radialGradient>
     <radialGradient id="lampGlow">
-      <stop offset="0" stop-color="#f0a23b" stop-opacity="0.45"/>
-      <stop offset="1" stop-color="#f0a23b" stop-opacity="0"/>
+      <stop offset="0" stop-color="#98efbb" stop-opacity="0.45"/>
+      <stop offset="1" stop-color="#98efbb" stop-opacity="0"/>
     </radialGradient>
     <filter id="grain" x="0" y="0" width="100%" height="100%">
       <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="7" result="n"/>
@@ -37,33 +35,22 @@
     </filter>
   </defs>
 
-  <rect width="1600" height="640" fill="#171718"/>
+  <rect width="1600" height="640" fill="#14171c"/>
   <rect width="1600" height="640" fill="url(#glow)"/>
 
   <g id="sky"></g>
   <g id="island"></g>
 
-  <!-- Wordmark block -->
-  <g transform="translate(120 0)">
-    <g id="mark" transform="translate(0 200) scale(0.3125)">
-      <rect width="256" height="256" rx="56" fill="#171718"/>
-      <rect x="1.5" y="1.5" width="253" height="253" rx="54.5" fill="none" stroke="#3a3a3f" stroke-width="3"/>
-      <path d="M128 36 L207.7 82 L128 128 L48.3 82 Z" fill="#ececee"/>
-      <path d="M48.3 82 L128 128 L128 220 L48.3 174 Z" fill="#8c8c93"/>
-      <path d="M128 128 L207.7 82 L207.7 174 L128 220 Z" fill="#38383d"/>
-      <path d="M145.5 169.4 L190.2 143.6 L190.2 162 L145.5 187.8 Z" fill="#f0a23b"/>
-    </g>
-    <text class="name" x="0" y="350" font-size="76" fill="#ececee">minecraft-agent</text>
-    <text class="tag" x="2" y="408" font-size="32" fill="#a3a3aa">Leave it running. Come back to a world.</text>
-    <text class="mono" x="2" y="466" font-size="17" fill="#77777e" letter-spacing="0.5">an LLM that plays survival, for hours, on its own server</text>
-  </g>
+  <image href="logo.svg" x="106" y="202" width="160" height="160"/>
+  <image href="../assets/golem/wordmark.svg" x="298" y="222" width="472" height="136"/>
+  <text class="tag" x="116" y="435" font-size="42" fill="#b7d9c4">Give your agent a body.</text>
 
   <rect width="1600" height="640" filter="url(#grain)"/>
 </svg>
 
 <script>
 const NS = "http://www.w3.org/2000/svg";
-const ACC = "#f0a23b";
+const ACC = "#98efbb";
 const el = (tag, attrs, parent) => {
   const e = document.createElementNS(NS, tag);
   for (const k in attrs) e.setAttribute(k, attrs[k]);
@@ -82,19 +69,19 @@ const pts = a => a.map(p => p[0].toFixed(1) + "," + p[1].toFixed(1)).join(" ");
 const cubes = [];   // {x,y,z,c:[top,left,right], deco}
 const put = (x, y, z, c, deco) => cubes.push({ x, y, z, c, deco });
 
-/* ---------- palette (neutral greys + one accent) ---------- */
-const GRASS = ["#acacb2", "#76767d", "#525258"];
-const PATH  = ["#808087", "#76767d", "#525258"];
+/* ---------- palette (stone and fern) ---------- */
+const GRASS = ["#a5bdaa", "#6d887d", "#4d675f"];
+const PATH  = ["#808087", "#6d887d", "#4d675f"];
 const SOIL  = ["#4f4f55", "#4f4f55", "#3b3b40"];
 const STONE = (d) => {               // fades into the background the deeper it goes
   const t = Math.min(1, d / 8);
   const g = (v) => { const n = Math.round(v + (0x1b - v) * t); return "#" + n.toString(16).padStart(2, "0").repeat(3); };
   return [g(0x44), g(0x40), g(0x30)];
 };
-const WALL  = ["#e6e6ea", "#d2d2d7", "#93939a"];
+const WALL  = ["#f1f4eb", "#d5dfd6", "#92a69d"];
 const ROOF  = ["#6c6c73", "#55555b", "#3f3f44"];
 const TRUNK = ["#5a5a60", "#4a4a50", "#36363b"];
-const LEAF  = ["#7e7e85", "#5f5f66", "#444449"];
+const LEAF  = ["#82bc99", "#508367", "#315947"];
 
 /* ---------- terrain: a small floating island (hand-authored heightmap) ---------- */
 const MAP = [
@@ -159,7 +146,7 @@ for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
 /* ---------- draw ---------- */
 const g = document.getElementById("island");
 
-// warm light spilling from the window
+// light spilling from the window
 const winXY = iso(hx + 3, hy + 1.5, hb + 1.5);
 el("circle", { cx: winXY[0], cy: winXY[1], r: 80, fill: "url(#lampGlow)" }, g);
 const cropSet = new Set();
@@ -221,8 +208,6 @@ const mask = el("mask", { id: "moonMask" }, sky);
 el("rect", { x: mp[0] - 20, y: mp[1] - 20, width: 40, height: 40, fill: "#fff" }, mask);
 el("circle", { cx: mp[0] + 5, cy: mp[1] - 4, r: 10, fill: "#000" }, mask);
 el("circle", { cx: mp[0], cy: mp[1], r: 11, fill: "#8c8c93", mask: "url(#moonMask)" }, sky);
-// small time labels
-const lab = (t, s) => { const p = at(t); el("text", { x: p[0], y: p[1] + 34, "text-anchor": "middle", class: "mono", "font-size": 13, fill: "#55555b" }, sky).textContent = s; };
 </script>
 </body>
 </html>
