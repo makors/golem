@@ -179,6 +179,7 @@ public final class Bridge {
             budget[0] = 4;
             switch (action) {
                 case "walk_to": budget[0] = i(b, "max_ticks", 600); return bot.walkTo(d(b, "x", 0), d(b, "y", 0), d(b, "z", 0), d(b, "range", 1));
+                case "walk_near": budget[0] = i(b, "max_ticks", 600); return bot.walkNear(i(b, "x", 0), i(b, "y", 0), i(b, "z", 0));
                 case "mine": budget[0] = 1200; return bot.mine(i(b, "x", 0), i(b, "y", 0), i(b, "z", 0));
                 case "attack": budget[0] = 6; return bot.attack(i(b, "id", -1));
                 case "place": return bot.place(i(b, "x", 0), i(b, "y", 0), i(b, "z", 0), s(b, "item", null));

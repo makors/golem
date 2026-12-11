@@ -236,6 +236,13 @@ async def _wait_script(wait_seconds: float) -> dict:
         evs = await _events_since_last(max(0.0, min(left, 50)))
         seen += evs
         for e in evs:
+            wake = e["type"] == "report" and e.get("kind") in ("stuck", "low health", "help")
+            if wake or e["type"] == "low_health":
+                log = await call("/script/log")
+                return {"finished": False, "woke_on": _slim_events([e])[0],
+                        "note": "the script is still running; decide: let it continue (wait_for_script), stop_script, or take_control",
+                        "script": log.get("script"), "recent_log": log.get("log", [])[-10:],
+                        "state": brief(await call("/state"))}
             if e["type"] in ("script_end", "died"):
                 ended = [x for x in seen if x["type"] == "script_end"]
                 return {"finished": True, "result": _slim_events(ended[-1:])[0] if ended else None,

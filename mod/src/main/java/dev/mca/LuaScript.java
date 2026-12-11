@@ -195,7 +195,27 @@ public final class LuaScript {
         }
     }
 
+    private String lastLine;
+    private int repeats;
+    private boolean stuckReported;
+
     void addLog(String line) {
+        if (line.equals(lastLine)) {
+            repeats++;
+            if (repeats == 100 && !stuckReported) {
+                stuckReported = true;
+                JsonObject e = new JsonObject();
+                e.addProperty("script", name);
+                e.addProperty("kind", "stuck");
+                e.addProperty("message", "the script logged the same line 100 times in a row: " + line);
+                bot.events.emit("report", e);
+            }
+            if (repeats > 3) return; // keep the log readable
+        } else {
+            if (repeats > 3) log.addLast("[t" + ticksRun + "] (previous line repeated " + (repeats - 3) + " more times)");
+            lastLine = line;
+            repeats = 0;
+        }
         String l = "[t" + ticksRun + "] " + line;
         if (l.length() > 300) l = l.substring(0, 300) + "...";
         log.addLast(l);
@@ -264,6 +284,7 @@ public final class LuaScript {
 
         // actions
         def("walkTo", a -> { int[] c = xyz(a, 1); return toLua(bot.walkTo(c[0] + 0.5, c[1], c[2] + 0.5, a.optdouble(argAfterXyz(a, 1), 1.0))); });
+        def("walkNear", a -> { int[] c = xyz(a, 1); return toLua(bot.walkNear(c[0], c[1], c[2])); });
         def("stop", a -> { bot.stopMotion(); return null; });
         def("lookAt", a -> { int[] c = xyz(a, 1); bot.lookAt(c[0] + 0.5, c[1] + 0.5, c[2] + 0.5); return null; });
         def("look", a -> { bot.look((float) a.checkdouble(1), (float) a.optdouble(2, 0)); return null; });

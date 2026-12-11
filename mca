@@ -48,7 +48,9 @@ build_mod() {
   say "Building the mod"
   local jdk; jdk=$(build_jdk)
   ( cd "$ROOT/mod" && JAVA_HOME="$(readlink -f "$jdk")" ./gradlew -q --no-daemon build )
-  cp "$ROOT"/mod/build/libs/minecraft-agent-mod.jar "$SRV/mods/"
+  # copy then rename: a running server keeps reading its old jar
+  cp "$ROOT"/mod/build/libs/minecraft-agent-mod.jar "$SRV/mods/.minecraft-agent-mod.jar.new"
+  mv -f "$SRV/mods/.minecraft-agent-mod.jar.new" "$SRV/mods/minecraft-agent-mod.jar"
 }
 
 cmd_setup() {

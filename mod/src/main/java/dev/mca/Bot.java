@@ -350,12 +350,42 @@ public final class Bot {
         BlockPos goal = BlockPos.containing(x, y, z);
         if (p.blockPosition().distSqr(goal) > 96 * 96) throw new ActionError("target is more than 96 blocks away; walk in shorter legs");
         PathJob j = PathJob.create(p, goal, Math.max(range, 0.5));
+        if (!j.reached && j.path.size() <= 1) {
+            throw new ActionError("no path toward " + goal.toShortString() + " from " + p.blockPosition().toShortString()
+                    + " (blocked by terrain, leaves or water; mine a way through, or pick another target)");
+        }
         setJob(p, j);
         JsonObject o = new JsonObject();
         o.addProperty("path_length", j.path.size());
         o.addProperty("full_path", j.reached);
         if (!j.reached) o.addProperty("note", "no full path; walking to the closest reachable spot");
         return o;
+    }
+
+    /** Walk until the block at x y z is within reach and in line of sight (to mine it or use it). */
+    public JsonObject walkNear(int x, int y, int z) {
+        ServerPlayer p = requirePlayer();
+        BlockPos target = new BlockPos(x, y, z);
+        if (p.isWithinBlockInteractionRange(target, 0) && seesBlock(p, target)) {
+            JsonObject o = new JsonObject();
+            o.addProperty("already_in_reach", true);
+            return o;
+        }
+        lastAction = "walk_near " + x + " " + y + " " + z;
+        PathJob j = PathJob.createNear(p, target);
+        if (!j.reached && j.path.size() <= 1) {
+            throw new ActionError("cannot get within reach of " + target.toShortString() + " (no walkable spot with a clear view; mine toward it)");
+        }
+        setJob(p, j);
+        JsonObject o = new JsonObject();
+        o.addProperty("path_length", j.path.size());
+        o.addProperty("full_path", j.reached);
+        return o;
+    }
+
+    static boolean seesBlock(ServerPlayer p, BlockPos pos) {
+        BlockHitResult hit = p.level().clip(new ClipContext(p.getEyePosition(), Vec3.atCenterOf(pos), ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, p));
+        return hit.getType() != HitResult.Type.BLOCK || hit.getBlockPos().equals(pos);
     }
 
     public JsonObject mine(int x, int y, int z) {

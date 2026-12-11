@@ -11,6 +11,7 @@ import java.util.List;
 public final class PathJob implements Job {
     final BlockPos goal;
     final double range;
+    Pathfinder.Goal done;
     List<BlockPos> path;
     boolean reached;
     private int index = 1;
@@ -21,12 +22,21 @@ public final class PathJob implements Job {
 
     public static PathJob create(ServerPlayer p, BlockPos goal, double range) {
         PathJob j = new PathJob(goal, range);
+        j.done = feet -> Math.sqrt(feet.distSqr(goal)) <= range;
+        j.plan(p);
+        return j;
+    }
+
+    /** Walk until the block is within reach (4 blocks from the eyes, to keep a margin) and visible. */
+    public static PathJob createNear(ServerPlayer p, BlockPos block) {
+        PathJob j = new PathJob(block, 0);
+        j.done = Pathfinder.nearBlock(p.level(), block, Math.min(4.0, p.blockInteractionRange()));
         j.plan(p);
         return j;
     }
 
     private void plan(ServerPlayer p) {
-        Pathfinder.Result r = Pathfinder.find(p.level(), start(p), goal, range, 6000);
+        Pathfinder.Result r = Pathfinder.find(p.level(), start(p), goal, done, 6000);
         path = r.path();
         reached = r.reached();
         index = path.size() > 1 ? 1 : path.size();
@@ -47,7 +57,7 @@ public final class PathJob implements Job {
     public Outcome tick(Bot bot, ServerPlayer p) {
         ticks++;
         EntityPlayerActionPack ap = bot.pack(p);
-        if (Math.sqrt(p.blockPosition().distSqr(goal)) <= range) return new Outcome(true, "arrived");
+        if (p.onGround() && done.reached(p.blockPosition())) return new Outcome(true, "arrived");
         if (index >= path.size()) {
             return reached ? new Outcome(true, "arrived") : new Outcome(false, "no path to " + goal.toShortString() + "; stopped at the closest reachable spot");
         }

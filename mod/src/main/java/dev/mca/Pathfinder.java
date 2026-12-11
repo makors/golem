@@ -46,7 +46,25 @@ public final class Pathfinder {
         return !below.getCollisionShape(level, p.below()).isEmpty();
     }
 
+    public interface Goal { boolean reached(BlockPos feet); }
+
     public static Result find(ServerLevel level, BlockPos start, BlockPos goal, double range, int maxNodes) {
+        return find(level, start, goal, feet -> Math.sqrt(feet.distSqr(goal)) <= range, maxNodes);
+    }
+
+    /** Goal: standing at feet, the eyes are within reach of the block and see it. */
+    public static Goal nearBlock(ServerLevel level, BlockPos block, double reach) {
+        return feet -> {
+            net.minecraft.world.phys.Vec3 eye = new net.minecraft.world.phys.Vec3(feet.getX() + 0.5, feet.getY() + 1.62, feet.getZ() + 0.5);
+            if (new net.minecraft.world.phys.AABB(block).distanceToSqr(eye) >= reach * reach) return false;
+            var hit = level.clip(new net.minecraft.world.level.ClipContext(eye, net.minecraft.world.phys.Vec3.atCenterOf(block),
+                    net.minecraft.world.level.ClipContext.Block.OUTLINE, net.minecraft.world.level.ClipContext.Fluid.NONE,
+                    net.minecraft.world.phys.shapes.CollisionContext.empty()));
+            return hit.getType() != net.minecraft.world.phys.HitResult.Type.BLOCK || hit.getBlockPos().equals(block);
+        };
+    }
+
+    public static Result find(ServerLevel level, BlockPos start, BlockPos goal, Goal done, int maxNodes) {
         PriorityQueue<Node> open = new PriorityQueue<>(Comparator.comparingDouble(Node::f));
         Map<BlockPos, Double> best = new HashMap<>();
         Node startNode = new Node(start, 0, h(start, goal), null);
@@ -61,7 +79,7 @@ public final class Pathfinder {
             explored++;
             double hn = h(n.pos, goal);
             if (hn < closestH) { closestH = hn; closest = n; }
-            if (Math.sqrt(n.pos.distSqr(goal)) <= range) return new Result(unwind(n), true, explored);
+            if (done.reached(n.pos)) return new Result(unwind(n), true, explored);
             for (Direction d : Direction.Plane.HORIZONTAL) {
                 BlockPos side = n.pos.relative(d);
                 // same level

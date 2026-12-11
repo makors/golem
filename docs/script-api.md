@@ -2,6 +2,8 @@
 
 Scripts are Lua 5.2 (LuaJ), sandboxed: no `io`, `os`, `require`, `load`, `debug`, or Java access. A script registers event handlers at the top level; the mod calls them on the server thread, 20 times a second. Keep state in local variables and do **one step per tick**: a handler that loops for long is stopped when it exceeds the instruction budget (default 20,000 instructions per tick, 200,000 for the top level), and you get `budget` with the line number.
 
+If a script logs the same line 100 times in a row, the agent gets a `stuck` report (the script keeps running), so don't retry a failing action every tick: back off with `after(ticks, fn)` or pick another target.
+
 A script ends when it calls `done(msg)` or `fail(msg)`, throws an error, exceeds its budget, the player dies, or it is stopped. Every end is reported with the reason, the message, and the last 40 log lines.
 
 Actions are the same ones a player has: reach is 4.5 blocks for blocks and 3 for entities, mining takes real time with the held tool, attacks have the real cooldown, crafting needs the ingredients (and a crafting table within reach for 3x3 recipes). Names are item/block ids without `minecraft:` (`oak_log`, `cobblestone`) or tags with `#` (`#logs`, `#planks`, `#swords`).
@@ -29,7 +31,8 @@ if not ok then log("can't mine: " .. err) end
 
 | Function | Does |
 | --- | --- |
-| `walkTo(x, y, z [, range])` | start walking (A* path: steps, 1-block jumps, drops ≤ 3, swimming). Runs over many ticks; check `busy()` or `onJobDone`. Never digs or builds. Max 96 blocks per call. |
+| `walkTo(x, y, z [, range])` | start walking (A* path: steps, 1-block jumps, drops ≤ 3, swimming). Runs over many ticks; check `busy()` or `onJobDone`. Never digs or builds. Max 96 blocks per call. Returns `nil, reason` at once when no step gets closer. |
+| `walkNear(x, y, z)` | walk until that block is within reach and in view, then stop. Use this before `mine` or `useOn`. Fails at once if no such spot is reachable. |
 | `stop()` | stop walking/mining/using |
 | `move(forward, strafe)` | raw input, -1..1, held until changed or `stop()` |
 | `jump()`, `sneak(on)`, `sprint(on)` | |
@@ -86,7 +89,7 @@ onTick(function()
   if busy() then return end
   if target and blockAt(target.x, target.y, target.z) ~= "air" then
     if canReach(target.x, target.y, target.z) then mine(target.x, target.y, target.z)
-    else walkTo(target.x, target.y, target.z, 3) end
+    elseif not walkNear(target.x, target.y, target.z) then target = nil end
     return
   end
   local logs = findBlocks("#logs", 24, 1)
