@@ -94,7 +94,7 @@ We use portablemc (5.0.6, `uvx portablemc`), not HeadlessMC or Prism:
 
 Exactly one controller owns the body (`none`, `script`, `manual`). Taking control pauses (or stops) the script; releasing it resumes the script. When nobody controls the body, the first manual action takes control implicitly.
 
-Lua sandbox (LuaJ): no io, os, require, load, debug or Java access; an instruction budget per tick (20,000; 200,000 for the top level) enforced by a debug hook that throws an `Error` that `pcall` cannot catch; `string.rep` is capped. A script that logs the same line 100 times in a row produces a `stuck` report, which wakes Claude.
+Lua sandbox (LuaJ): no io, os, require, load, debug or Java access; an instruction budget per tick (20,000; 200,000 for the top level) enforced by a debug hook that throws an `Error` that `pcall` cannot catch; `string.rep` is capped. A script that logs the same line 100 times out of its last 150 lines produces a `stuck` report, which wakes Claude.
 
 ## Feedback loop and skills
 

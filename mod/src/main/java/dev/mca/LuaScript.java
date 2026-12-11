@@ -199,17 +199,31 @@ public final class LuaScript {
     private int repeats;
     private boolean stuckReported;
 
+    // stuck detection: the same line 100 times among the last 150 lines, even with other lines in between
+    private final java.util.ArrayDeque<String> recent = new java.util.ArrayDeque<>();
+    private final java.util.HashMap<String, Integer> recentCounts = new java.util.HashMap<>();
+
+    private void checkStuck(String line) {
+        recent.addLast(line);
+        int c = recentCounts.merge(line, 1, Integer::sum);
+        if (recent.size() > 150) {
+            String old = recent.removeFirst();
+            recentCounts.computeIfPresent(old, (k, v) -> v > 1 ? v - 1 : null);
+        }
+        if (c >= 100 && !stuckReported) {
+            stuckReported = true;
+            JsonObject e = new JsonObject();
+            e.addProperty("script", name);
+            e.addProperty("kind", "stuck");
+            e.addProperty("message", "the script logged the same line 100 times out of its last 150 lines: " + line);
+            bot.events.emit("report", e);
+        }
+    }
+
     void addLog(String line) {
+        checkStuck(line);
         if (line.equals(lastLine)) {
             repeats++;
-            if (repeats == 100 && !stuckReported) {
-                stuckReported = true;
-                JsonObject e = new JsonObject();
-                e.addProperty("script", name);
-                e.addProperty("kind", "stuck");
-                e.addProperty("message", "the script logged the same line 100 times in a row: " + line);
-                bot.events.emit("report", e);
-            }
             if (repeats > 3) return; // keep the log readable
         } else {
             if (repeats > 3) log.addLast("[t" + ticksRun + "] (previous line repeated " + (repeats - 3) + " more times)");

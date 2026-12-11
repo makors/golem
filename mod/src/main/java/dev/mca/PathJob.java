@@ -57,7 +57,7 @@ public final class PathJob implements Job {
         ticks++;
         if (p.onGround() && done.reached(p.blockPosition())) return new Outcome(true, "arrived");
         if (index >= path.size()) {
-            if (reached) return new Outcome(true, "arrived");
+            if (reached) return p.onGround() || p.isInWater() ? new Outcome(true, "arrived") : null; // still falling
             String why = range < 1.5 ? Pathfinder.whyNotStandable(p.level(), goal) : null;
             return new Outcome(false, "no path to " + goal.toShortString() + "; stopped at the closest reachable spot" + (why != null ? " (" + why + ")" : ""));
         }

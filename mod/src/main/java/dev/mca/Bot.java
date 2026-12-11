@@ -401,7 +401,11 @@ public abstract class Bot {
         lastAction = "walk_near " + x + " " + y + " " + z;
         PathJob j = PathJob.createNear(p, target);
         if (!j.reached && j.path.size() <= 1) {
-            throw new ActionError("cannot get within reach of " + target.toShortString() + " (no walkable spot with a clear view; mine toward it)");
+            BlockHitResult hit = p.level().clip(new ClipContext(p.getEyePosition(), Vec3.atCenterOf(target), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p));
+            String blocker = hit.getType() == HitResult.Type.BLOCK && !hit.getBlockPos().equals(target)
+                    ? "; from here the view is blocked by " + Observe.blockName(p.level().getBlockState(hit.getBlockPos())) + " at " + hit.getBlockPos().toShortString()
+                    : "";
+            throw new ActionError("cannot get within reach of " + target.toShortString() + " (no walkable spot with a clear view; mine toward it" + blocker + ")");
         }
         setJob(p, j);
         JsonObject o = new JsonObject();

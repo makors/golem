@@ -100,13 +100,27 @@ public final class ClientBot extends Bot {
 
     // ------------------------------------------------------------- time
 
-    @Override public boolean worldFrozen() { return mc.level != null && mc.level.tickRateManager().isFrozen(); }
+    // A freeze/unfreeze we asked for and the server has not confirmed yet (a round trip), so results don't show a stale state.
+    private Boolean pendingFrozen;
+    private long pendingSince;
+
+    @Override public boolean worldFrozen() {
+        boolean actual = mc.level != null && mc.level.tickRateManager().isFrozen();
+        if (pendingFrozen != null) {
+            if (pendingFrozen == actual || System.currentTimeMillis() - pendingSince > 3000) pendingFrozen = null;
+            else return pendingFrozen;
+        }
+        return actual;
+    }
 
     @Override public boolean runsNormally() { return mc.level != null && mc.level.tickRateManager().runsNormally(); }
 
     @Override protected void setWorldFrozen(boolean frozen) {
-        if (mc.getConnection() != null && ClientPlayNetworking.canSend(TimePayload.TYPE))
+        if (mc.getConnection() != null && ClientPlayNetworking.canSend(TimePayload.TYPE)) {
+            pendingFrozen = frozen;
+            pendingSince = System.currentTimeMillis();
             ClientPlayNetworking.send(new TimePayload(frozen ? TimePayload.FREEZE : TimePayload.UNFREEZE, 0));
+        }
     }
 
     @Override public void stepWorld(int n) {
@@ -323,9 +337,16 @@ public final class ClientBot extends Bot {
         return o;
     }
 
+    /** The centre of the block's outline (a thin block like leaf litter or snow is aimed at low, where it is). */
+    Vec3 aimPoint(BlockPos pos) {
+        var shape = mc.level.getBlockState(pos).getShape(mc.level, pos);
+        if (shape.isEmpty()) return Vec3.atCenterOf(pos);
+        return shape.bounds().getCenter().add(pos.getX(), pos.getY(), pos.getZ());
+    }
+
     /** Point the crosshair at a block (nearest face) and check it really is on that block. */
     BlockHitResult aimAtBlock(LocalPlayer p, BlockPos pos) {
-        Vec3 c = Vec3.atCenterOf(pos);
+        Vec3 c = aimPoint(pos);
         Direction face = Direction.getApproximateNearest(p.getEyePosition().subtract(c));
         HitResult h = aim(c.add(face.getStepX() * 0.45, face.getStepY() * 0.45, face.getStepZ() * 0.45));
         if (h instanceof BlockHitResult bh && h.getType() == HitResult.Type.BLOCK && bh.getBlockPos().equals(pos)) return bh;

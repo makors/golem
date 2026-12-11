@@ -36,7 +36,7 @@ final class ClientMineJob implements Job {
         if (blockName == null) blockName = Observe.blockName(s);
         if (s.isAir()) return new Outcome(true, started ? "broke " + blockName : "block is gone");
         if (!pl.isWithinBlockInteractionRange(pos, 0)) return new Outcome(false, "out of reach");
-        HitResult h = bot.aim(Vec3.atCenterOf(pos));
+        HitResult h = bot.aim(bot.aimPoint(pos));
         if (!(h instanceof BlockHitResult bh) || h.getType() != HitResult.Type.BLOCK || !bh.getBlockPos().equals(pos)) {
             return new Outcome(false, "line of sight blocked: the crosshair is on " + ClientBot.describeHit(mc, h));
         }

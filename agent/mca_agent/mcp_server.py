@@ -417,7 +417,7 @@ async def take_control(mode: str = "pause", time_mode: str | None = None) -> str
 
 @mcp.tool()
 async def release_control(resume: bool = True) -> str:
-    """Hand the player back. resume=True resumes the paused script if there is one; otherwise nobody controls it and the world freezes until you run a script."""
+    """Hand the player back. resume=True resumes the paused script if there is one; resume=False stops and discards it. Either way, with no script the world freezes until you run one."""
     try:
         return out(await call("/control/release", {"resume": resume}))
     except BridgeError as e:

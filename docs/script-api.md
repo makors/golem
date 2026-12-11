@@ -2,7 +2,7 @@
 
 Scripts are Lua 5.2 (LuaJ), sandboxed: no `io`, `os`, `require`, `load`, `debug`, or Java access. A script registers event handlers at the top level; the mod calls them on the client thread of the agent's Minecraft client, 20 times a second (once per game tick). Keep state in local variables and do **one step per tick**: a handler that loops for long is stopped when it exceeds the instruction budget (default 20,000 instructions per tick, 200,000 for the top level), and you get `budget` with the line number.
 
-If a script logs the same line 100 times in a row, the agent gets a `stuck` report (the script keeps running), so don't retry a failing action every tick: back off with `after(ticks, fn)` or pick another target.
+If a script logs the same line 100 times out of its last 150 lines, the agent gets a `stuck` report (the script keeps running), so don't retry a failing action every tick: back off with `after(ticks, fn)` or pick another target.
 
 When the held tool breaks, the script log gets a line `GAME: your stone_pickaxe broke` and the agent gets a `tool_broke` event.
 
