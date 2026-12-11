@@ -40,7 +40,7 @@ public final class Skins {
         if (mtime >= 0) {
             try (InputStream in = Files.newInputStream(file)) {
                 NativeImage img = NativeImage.read(in);
-                Identifier id = Identifier.fromNamespaceAndPath("mca", "skins/" + name.toLowerCase(Locale.ROOT) + "_" + mtime);
+                Identifier id = Identifier.fromNamespaceAndPath("mca", "skins/" + name.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_.-]", "_") + "_" + mtime);
                 mc.getTextureManager().register(id, new DynamicTexture(id::toString, img));
                 skin = PlayerSkin.insecure(new ClientAsset.ResourceTexture(id, id), null, null, PlayerModelType.WIDE);
             } catch (Exception e) {

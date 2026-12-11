@@ -9,7 +9,7 @@ CLI="$RUN/client"
 UNIT=minecraft-agent
 CLIENT_UNIT=minecraft-agent-client
 PLAY_UNIT=minecraft-agent-play
-BOT_NAME="${MCA_BOT_NAME:-Claude}"
+BOT_NAME="${MCA_BOT_NAME:-$(cat "$RUN/bot-name" 2>/dev/null || echo "Claude#1")}"
 CLIENT_PORT="${MCA_CLIENT_PORT:-25581}"
 VIEW_ADDR="${MCA_VIEW_ADDR:-127.0.0.1:8101}"
 LOGS="$RUN/agent-logs"; FRAMES="$RUN/frames"; SESSIONS="$RUN/sessions"; REPORTS="$RUN/reports"; GOALF="$RUN/goal"
@@ -20,7 +20,9 @@ BODY=""
 # client in the same world, with its own ports, logs, frames, reports and play loop.
 if [[ ${1:-} == --body ]]; then BODY=${2:?--body needs a name}; shift 2; fi
 BODY=${BODY:-${MCA_BODY:-}}
+body_id() { echo "$1" | tr '[:upper:]' '[:lower:]' | tr '#' '-'; }   # Codex#2 -> codex-2 (folder and unit name)
 if [[ -n $BODY ]]; then
+  [[ -f "$RUN/bodies/$BODY/env" ]] || BODY=$(body_id "$BODY")
   [[ -f "$RUN/bodies/$BODY/env" ]] || { echo "error: no body named $BODY (./mca body list)" >&2; exit 1; }
   # shellcheck disable=SC1090
   source "$RUN/bodies/$BODY/env"
@@ -28,7 +30,7 @@ if [[ -n $BODY ]]; then
   LOGS=$MCA_LOG_DIR; FRAMES=$MCA_FRAMES_DIR; B="$RUN/bodies/$BODY"
   SESSIONS="$B/sessions"; REPORTS="$B/reports"; GOALF="$B/goal"
   CLIENT_UNIT="minecraft-agent-client@$BODY"; PLAY_UNIT="minecraft-agent-play-$BODY"
-  MCP_NAME="minecraft-agent-$(echo "$BODY" | tr '[:upper:]' '[:lower:]')"
+  MCP_NAME="minecraft-agent-$BODY"
 fi
 # shellcheck source=server/versions.env
 source "$ROOT/server/versions.env"
@@ -214,6 +216,7 @@ cmd_start() {
   return 0
 }
 
+all_names() { echo "$BOT_NAME"; local b; for b in $(body_names); do (source "$RUN/bodies/$b/env"; echo "$MCA_BOT_NAME"); done; }
 body_names() { local d; for d in "$RUN"/bodies/*/; do [[ -f "$d/env" ]] && basename "$d"; done; return 0; }
 
 cmd_start_client() {
@@ -226,11 +229,22 @@ cmd_start_client() {
 cmd_body() {
   case "${1:-list}" in
     add)
-      local name=${2:-}; [[ $name =~ ^[A-Za-z0-9_]{3,16}$ ]] || die "usage: ./mca body add <Name> (3-16 letters, digits or _)"
-      [[ $name == "$BOT_NAME" || -d "$RUN/bodies/$name" ]] && die "$name already exists"
+      local agent=${2:-} name=${3:-} kind
+      case "$agent" in
+        claude) kind=Claude ;; codex) kind=Codex ;; opencode) kind=OpenCode ;; devin) kind=Devin ;;
+        *) die "usage: ./mca body add <claude|codex|opencode|devin> [Name]" ;;
+      esac
+      if [[ -z $name ]]; then   # the next free number: Codex#1, Codex#2, ...
+        local i=1 taken; taken=$(all_names)
+        while grep -qxF "$kind#$i" <<<"$taken"; do i=$((i + 1)); done
+        name="$kind#$i"
+      fi
+      [[ ${#name} -ge 3 && ${#name} -le 16 && $name =~ ^[[:graph:]]+$ && $name != *[\"\\]* ]] || die "a player name is 3-16 characters, no spaces"
+      grep -qxF "$name" <<<"$(all_names)" && die "$name already exists"
+      local id; id=$(body_id "$name")
       [[ -d "$CLI/versions" ]] || die "run ./mca setup first"
-      local n; n=$(( $(body_names | wc -l) + 1 ))
-      local d="$RUN/bodies/$name"; mkdir -p "$d/game/mods"
+      local n=1; while cat "$RUN"/bodies/*/env 2>/dev/null | grep -qx "MCA_CLIENT_PORT=$((25600 + n))"; do n=$((n + 1)); done
+      local d="$RUN/bodies/$id"; mkdir -p "$d/game/mods"
       cp "$CLI"/mods/*.jar "$d/game/mods/"
       cp "$ROOT/server/client-options.txt" "$d/game/options.txt"
       cat > "$d/env" <<EOF
@@ -242,21 +256,24 @@ MCA_FRAMES_DIR=$d/frames
 MCA_MC_DIR=$d/game
 EOF
       [[ -n ${MCA_SERVER:-} ]] && echo "MCA_SERVER=$MCA_SERVER" >> "$d/env"
+      echo "$agent" > "$d/agent"
       install_units
-      say "Added $name: live view http://127.0.0.1:$((8110 + n))/, MCP server ./mca --body $name mcp"
-      systemctl --user is-active -q "$UNIT" && "$ROOT/mca" --body "$name" start-client
-      echo "Connect an agent to it: ./mca --body $name connect <claude|codex|opencode|devin>" ;;
+      MCA_BODY=$id "$ROOT/mca" skin "$agent" >/dev/null
+      say "Added $name: live view http://127.0.0.1:$((8110 + n))/, MCP server ./mca --body $id mcp"
+      systemctl --user is-active -q "$UNIT" && "$ROOT/mca" --body "$id" start-client
+      echo "Connect $agent to it: ./mca --body $id connect $agent    or let it play: ./mca --body $id play --agent $agent \"<goal>\"" ;;
     list)
-      printf '%-16s %-8s %s\n' BODY CLIENT "LIVE VIEW"
-      printf '%-16s %-8s %s\n' "$BOT_NAME" "$(systemctl --user is-active "minecraft-agent-client" 2>/dev/null)" "http://${MCA_VIEW_ADDR:-127.0.0.1:8101}/"
+      printf '%-12s %-16s %-8s %s\n' "--body" PLAYER CLIENT "LIVE VIEW"
+      printf '%-12s %-16s %-8s %s\n' "(main)" "$BOT_NAME" "$(systemctl --user is-active "minecraft-agent-client" 2>/dev/null)" "http://${MCA_VIEW_ADDR:-127.0.0.1:8101}/"
       local b; for b in $(body_names); do
-        ( source "$RUN/bodies/$b/env"; printf '%-16s %-8s %s\n' "$b" "$(systemctl --user is-active "minecraft-agent-client@$b" 2>/dev/null)" "http://$MCA_VIEW_ADDR/" )
+        ( source "$RUN/bodies/$b/env"; printf '%-12s %-16s %-8s %s\n' "$b" "$MCA_BOT_NAME" "$(systemctl --user is-active "minecraft-agent-client@$b" 2>/dev/null)" "http://$MCA_VIEW_ADDR/" )
       done ;;
     remove)
-      local name=${2:-}; [[ -n $name && -d "$RUN/bodies/$name" ]] || die "usage: ./mca body remove <Name>"
+      local name=${2:-}; [[ -n $name && ! -d "$RUN/bodies/$name" ]] && name=$(body_id "$name")
+      [[ -n $name && -d "$RUN/bodies/$name" ]] || die "usage: ./mca body remove <Name>"
       systemctl --user stop "minecraft-agent-play-$name" "minecraft-agent-client@$name" 2>/dev/null || true
       rm -rf "$RUN/bodies/$name"; echo "removed $name" ;;
-    *) die "./mca body add <Name> | list | remove <Name>" ;;
+    *) die "./mca body add <claude|codex|opencode|devin> [Name] | list | remove <Name>" ;;
   esac
 }
 
@@ -402,7 +419,7 @@ cmd_help() {
                             an agent plays unattended (headless), default Claude Code, 4 h
 ./mca halt                  stop the agent, keep the server up (world freezes)
 ./mca connect <agent>       give claude, codex, opencode or devin the MCP tools for this body
-./mca body add <Name>       another body (client) in the same world; list | remove <Name>
+./mca body add <agent>      another body in the same world, named Codex#1, Codex#2, ...; list | remove <Name>
 ./mca --body <Name> <cmd>   any command for that body: connect, play, halt, status, frame, report, logs
 ./mca skin <agent|file.png> the skin everyone sees on this body (play sets the agent's own)
 ./mca report                print the latest session report

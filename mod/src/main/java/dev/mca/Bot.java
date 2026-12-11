@@ -455,11 +455,12 @@ public abstract class Bot {
     /** A private message to one player (/msg), the one command agents may use. */
     public JsonObject whisper(String to, String msg) {
         requirePlayer();
-        if (!to.matches("[A-Za-z0-9_]{1,16}")) throw new ActionError("not a player name: " + to);
+        if (!to.matches("[!-~&&[^\"\\\\]]{1,16}")) throw new ActionError("not a player name: " + to);
         if (ticks - lastChatTick < 20 && !worldFrozen()) throw new ActionError("chat is limited to once per second");
         lastChatTick = ticks;
         String m = msg.length() > 200 ? msg.substring(0, 200) : msg;
-        sendCommand("msg " + to + " " + m.replace('\n', ' '));
+        // quoted, so names like Codex#2 work (an unquoted name allows only letters, digits and _-.+)
+        sendCommand("msg \"" + to + "\" " + m.replace('\n', ' '));
         JsonObject o = new JsonObject();
         o.addProperty("to", to);
         o.addProperty("said", m);
