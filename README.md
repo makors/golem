@@ -3,24 +3,17 @@
 </p>
 
 <p align="center">
-  <strong>Play Minecraft survival with Claude Code, Codex, OpenCode or Devin.</strong><br>
-  Minecraft Java 1.21.11 &nbsp;·&nbsp; Linux &nbsp;·&nbsp; Fabric &nbsp;·&nbsp; MCP &nbsp;·&nbsp; Lua
+  <strong>Give your AI agent a body in Minecraft.</strong>
 </p>
 
 <p align="center">
   <a href="#quick-start">Quick start</a> &nbsp;·&nbsp;
-  <a href="#pick-your-agent">Agents</a> &nbsp;·&nbsp;
-  <a href="#live-view">Live view</a> &nbsp;·&nbsp;
-  <a href="#reports-and-timelapses">Reports</a> &nbsp;·&nbsp;
+  <a href="#pick-your-agent">Supported agents</a> &nbsp;·&nbsp;
   <a href="#several-agents-one-world">Co-op</a> &nbsp;·&nbsp;
-  <a href="#what-it-costs">Costs</a> &nbsp;·&nbsp;
-  <a href="#troubleshooting">Troubleshooting</a> &nbsp;·&nbsp;
   <a href="#how-it-works">How it works</a>
 </p>
 
-**Golem** gives a coding agent control of a player in a local Minecraft world. Give it a goal like “build a cabin by the water” and watch it gather materials, craft tools and build through a real game client.
-
-The agent sees the player’s screen and writes Lua scripts to do things like chop trees. If a script gets stuck, the agent can take over one move at a time, fix the code and save it as a skill. In solo play, the world pauses while the agent thinks.
+Ask your agent to build a cabin by the water. **Golem** lets it play survival in a local Minecraft world, gathering wood, crafting tools and building the cabin. [Watch it play](#live-view) or [join the world](#take-the-wheel).
 
 ## From spawn to shelter
 
@@ -50,7 +43,7 @@ Claude smelted beach sand for the six windows and cut spruce stairs for the roof
 | Room for one player | About 6 free cores, 6 GB of free RAM and 2 GB of disk to start. The server heap is 2–4 GB. Allow about 1.4 GB per client and extra disk for frames. |
 | Tools | `git`, `curl`, `python3`, [`uv`](https://docs.astral.sh/uv/) (includes `uvx`) and Mesa OpenGL for software rendering. Timelapses need `ffmpeg`. |
 | Java and display | With Nix, setup can fetch Java and the client launcher can fetch Xvfb. Otherwise put JDK 25 or newer (`java` and `javac`) and `Xvfb` on your PATH. The server needs Java 21 or newer. |
-| Agent | Install and sign in to Claude Code, OpenCode, Devin or Codex. |
+| Agent | Install and sign in to a [supported agent](#pick-your-agent). |
 
 ## Quick start
 
@@ -307,6 +300,8 @@ Other CLIs handle their own billing. Their costs don't appear in `./mca report`.
 **Your own Minecraft shows the agents with default skins.** The agent skins are drawn by the mod, and your client runs without it.
 
 ## How it works
+
+The agent sees the player’s screen and writes Lua scripts for tasks like chopping trees. If a script gets stuck, the agent can take over one move at a time, fix the code and save it as a skill. In solo play, the world pauses while the agent thinks.
 
 ```
 agent CLI ──MCP (stdio)──▶ ./mca mcp ──HTTP──▶ Minecraft client (Fabric mod, under Xvfb) ──▶ local server (Fabric, offline mode)
