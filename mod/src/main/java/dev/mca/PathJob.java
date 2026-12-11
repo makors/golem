@@ -1,13 +1,12 @@
 package dev.mca;
 
-import carpet.helpers.EntityPlayerActionPack;
 import net.minecraft.core.BlockPos;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
 
-/** Follows an A* path by steering the fake player's real movement input (no teleporting). */
+/** Follows an A* path by steering the body's movement keys and view (no teleporting). */
 public final class PathJob implements Job {
     final BlockPos goal;
     final double range;
@@ -20,7 +19,7 @@ public final class PathJob implements Job {
 
     private PathJob(BlockPos goal, double range) { this.goal = goal; this.range = range; }
 
-    public static PathJob create(ServerPlayer p, BlockPos goal, double range) {
+    public static PathJob create(Player p, BlockPos goal, double range) {
         PathJob j = new PathJob(goal, range);
         j.done = feet -> Math.sqrt(feet.distSqr(goal)) <= range;
         j.plan(p);
@@ -28,14 +27,14 @@ public final class PathJob implements Job {
     }
 
     /** Walk until the block is within reach (4 blocks from the eyes, to keep a margin) and visible. */
-    public static PathJob createNear(ServerPlayer p, BlockPos block) {
+    public static PathJob createNear(Player p, BlockPos block) {
         PathJob j = new PathJob(block, 0);
         j.done = Pathfinder.nearBlock(p.level(), block, Math.min(4.0, p.blockInteractionRange()));
         j.plan(p);
         return j;
     }
 
-    private void plan(ServerPlayer p) {
+    private void plan(Player p) {
         Pathfinder.Result r = Pathfinder.find(p.level(), start(p), goal, done, 6000);
         path = r.path();
         reached = r.reached();
@@ -44,7 +43,7 @@ public final class PathJob implements Job {
         sinceProgress = 0;
     }
 
-    private static BlockPos start(ServerPlayer p) {
+    private static BlockPos start(Player p) {
         BlockPos b = p.blockPosition();
         if (!Pathfinder.standable(p.level(), b) && Pathfinder.standable(p.level(), b.above())) return b.above();
         return b;
@@ -54,9 +53,8 @@ public final class PathJob implements Job {
 
     public String describe() { return "walking to " + goal.toShortString() + " (step " + index + "/" + path.size() + ")"; }
 
-    public Outcome tick(Bot bot, ServerPlayer p) {
+    public Outcome tick(Bot bot, Player p) {
         ticks++;
-        EntityPlayerActionPack ap = bot.pack(p);
         if (p.onGround() && done.reached(p.blockPosition())) return new Outcome(true, "arrived");
         if (index >= path.size()) {
             if (reached) return new Outcome(true, "arrived");
@@ -80,14 +78,11 @@ public final class PathJob implements Job {
             return null;
         }
         float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
-        ap.look(yaw, 0);
-        ap.setForward(1);
-        ap.setStrafing(0);
+        bot.look(yaw, 0);
+        bot.setMove(1, 0);
         boolean inWater = p.isInWater();
-        if (inWater && dy >= -0.3) ap.start(EntityPlayerActionPack.ActionType.JUMP, EntityPlayerActionPack.Action.once());
-        else if (p.onGround() && ((dy > 0.5 && horiz < 1.6) || (p.horizontalCollision && dy > -0.5))) {
-            ap.start(EntityPlayerActionPack.ActionType.JUMP, EntityPlayerActionPack.Action.once());
-        }
+        if (inWater && dy >= -0.3) bot.jumpOnce();
+        else if (p.onGround() && ((dy > 0.5 && horiz < 1.6) || (p.horizontalCollision && dy > -0.5))) bot.jumpOnce();
         double d = horiz + Math.abs(dy);
         if (d < bestDist - 0.05) { bestDist = d; sinceProgress = 0; } else sinceProgress++;
         if (sinceProgress > 40) {
@@ -98,5 +93,5 @@ public final class PathJob implements Job {
         return null;
     }
 
-    public void cancel(Bot bot, ServerPlayer p) { bot.pack(p).stopMovement(); }
+    public void cancel(Bot bot, Player p) { bot.setMove(0, 0); }
 }

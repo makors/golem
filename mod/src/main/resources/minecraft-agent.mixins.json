@@ -1,0 +1,8 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "dev.mca.client.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": ["LocalPlayerMixin", "GameModeMixin", "DeathScreenAccess"],
+  "injectors": { "defaultRequire": 1 }
+}

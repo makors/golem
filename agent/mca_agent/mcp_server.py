@@ -1,8 +1,9 @@
 """MCP server: lets Claude Code (or any MCP client) play Minecraft through the minecraft-agent mod.
 
-Two ways to act, one body:
-  * scripts: Lua programs that run inside the server every tick (fast, unattended)
-  * manual control: one action per tool call, with the world frozen and stepped per action
+The body is a real Minecraft client (run by ./mca start). Two ways to act, one body:
+  * scripts: Lua programs that run inside the client every tick (fast, unattended)
+  * manual control: one action per tool call, with the world frozen and stepped per action;
+    each action returns the new state and what the player sees (a first-person frame)
 
 Run: uv run --directory agent mca-mcp   (stdio)
 """
@@ -20,22 +21,25 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver import Image, MCPServer
 
 ROOT = Path(__file__).resolve().parents[2]
-BRIDGE = os.environ.get("MCA_BRIDGE", "http://127.0.0.1:25580")
+BRIDGE = os.environ.get("MCA_CLIENT_BRIDGE", "http://127.0.0.1:25581")   # the agent's client (the body)
+SERVER_BRIDGE = os.environ.get("MCA_SERVER_BRIDGE", "http://127.0.0.1:25580")  # the server mod (arena tests)
+FRAMES = os.environ.get("MCA_ACTION_FRAMES", "on") != "off"
+FRAME_WIDTH = int(os.environ.get("MCA_FRAME_WIDTH", "640"))
 SKILLS = Path(os.environ.get("MCA_SKILLS", ROOT / "skills"))
 REPORTS = Path(os.environ.get("MCA_REPORTS", ROOT / "run" / "reports"))
 API_DOC = ROOT / "docs" / "script-api.md"
 
 INSTRUCTIONS = """\
-You control a survival Minecraft player named by `status` on the user's own server. Play by the real rules: the tools only allow what a player can do (walk, look, mine, place, attack, use, craft, containers, chat). There are no cheat commands.
+You control a survival Minecraft player on the user's own server. Its body is a real Minecraft client: you see what it sees (manual actions and `see` return a first-person frame) and you act with what a player has (movement keys, mouse look, left/right click on what the crosshair is on, hotbar, inventory and crafting screens, chat). There are no cheat commands.
 
 How to play well:
 1. `status` first. If the player is not spawned, call `spawn`; if dead, `respawn`.
 2. `observe` (and `view_map` for the local terrain) before planning. Coordinates are x (east), y (up), z (south).
-3. For anything that takes more than a few actions, write a Lua script (`script_api` has the reference) and `run_script` it. Scripts run every tick inside the server, so they react to mobs while you think. Keep each script small, with a clear `done()`/`fail()` condition. `wait_for_script` until it ends, read the reason and log, fix and rerun.
-4. Test combat scripts in the arena (`test_in_arena`) before trusting them at night.
+3. For anything that takes more than a few actions, write a Lua script (`script_api` has the reference) and `run_script` it. Scripts run every tick inside the client, so they react to mobs while you think. Keep each script small, with a clear `done()`/`fail()` condition. `wait_for_script` until it ends, read the reason and log, fix and rerun.
+4. Test combat scripts in the arena (`test_in_arena`, a headless test body on the server, no rendering) before trusting them at night.
 5. Save scripts that worked with `save_skill` (with a description of when to use them), and check `list_skills` before writing a new one. Improve skills when they fail.
 6. Take the wheel with `take_control` when a script is stuck, for a one-off task, to debug step by step, or in an emergency. Then use the action tools (`walk_to`, `mine_block`, `attack`, ...). Each action advances the frozen world just enough and returns the new state. Hand back with `release_control` (resumes the paused script) when done.
 7. The world is frozen whenever nobody controls the player (you are thinking) and while you have manual control in frozen_step mode, so slow turns are safe. It runs in real time while a script runs.
@@ -54,8 +58,13 @@ class BridgeError(Exception):
     pass
 
 
-def _call(path: str, body: dict | None = None, timeout: float = 60.0) -> Any:
-    url = BRIDGE + path
+def _raw(path: str, timeout: float = 20.0, base: str | None = None) -> bytes:
+    with urllib.request.urlopen((base or BRIDGE) + path, timeout=timeout) as r:
+        return r.read()
+
+
+def _call(path: str, body: dict | None = None, timeout: float = 60.0, base: str | None = None) -> Any:
+    url = (base or BRIDGE) + path
     data = None if body is None else json.dumps(body).encode()
     req = urllib.request.Request(url, data=data, method="POST" if body is not None else "GET",
                                  headers={"Content-Type": "application/json"})
@@ -69,12 +78,21 @@ def _call(path: str, body: dict | None = None, timeout: float = 60.0) -> Any:
             msg = str(e)
         raise BridgeError(msg) from None
     except (urllib.error.URLError, ConnectionError, TimeoutError) as e:
-        raise BridgeError(f"cannot reach the Minecraft server's agent bridge at {BRIDGE} ({e}). "
-                          "Is the server running? Start it with ./mca start") from None
+        raise BridgeError(f"cannot reach the agent's Minecraft {'client' if (base or BRIDGE) == BRIDGE else 'server'} at {base or BRIDGE} ({e}). "
+                          "Is it running? Check with ./mca status, start with ./mca start") from None
 
 
-async def call(path: str, body: dict | None = None, timeout: float = 60.0) -> Any:
-    return await asyncio.to_thread(_call, path, body, timeout)
+async def call(path: str, body: dict | None = None, timeout: float = 60.0, base: str | None = None) -> Any:
+    return await asyncio.to_thread(_call, path, body, timeout, base)
+
+
+async def frame(width: int = FRAME_WIDTH) -> Image | None:
+    """What the player sees right now (JPEG), or None if the client cannot give a frame."""
+    try:
+        data = await asyncio.to_thread(_raw, f"/frame?width={width}&format=jpeg")
+        return Image(data=data, format="jpeg")
+    except Exception:
+        return None
 
 
 def out(obj: Any) -> str:
@@ -89,7 +107,7 @@ def brief(state: dict) -> dict:
     """The parts of the state worth reading after every action."""
     if not state or "pos" not in state:
         return state
-    keep = ["pos", "facing", "health", "food", "held", "standing_on", "light", "in_water", "on_fire", "air"]
+    keep = ["pos", "facing", "health", "food", "held", "crosshair", "standing_on", "light", "in_water", "on_fire", "air"]
     b = {k: state[k] for k in keep if k in state}
     t = state.get("time", {})
     b["time"] = f"day {t.get('day')} {t.get('phase')} ({t.get('time_of_day')})"
@@ -129,32 +147,46 @@ def _slim_events(evs: list) -> list:
 
 @mcp.tool()
 async def status() -> str:
-    """Server and player status: is the server up, is the player spawned/alive, who controls it, time of day."""
+    """Client and player status: is the agent's client connected, is the player alive, who controls it, time of day."""
     try:
+        info = await call("/client")
         st = await call("/state")
     except BridgeError as e:
         return err(e)
+    client = {"name": info.get("name"), "server": info.get("server"), "fps": info.get("fps")}
     if st.get("spawned") is False:
-        return out({"server": "up", "player": "not spawned (call spawn)", "control": st.get("control")})
-    return out({"server": "up", "player": "alive" if st.get("alive") else "dead (call respawn)", **brief(st)})
+        return out({"client": client, "player": "not in the world (call spawn to join)", "control": st.get("control")})
+    return out({"client": client, "player": "alive" if st.get("alive") else "dead (call respawn)", **brief(st)})
 
 
 @mcp.tool()
 async def spawn() -> str:
-    """Put the player in the world (or respawn it after death, at its bed or the world spawn)."""
+    """Join the world if the client is not connected (or respawn after death, at the bed or the world spawn)."""
     try:
         await call("/spawn", {})
-        for _ in range(40):
+        for _ in range(120):
             st = await call("/state")
             if st.get("pos"):
                 if not st.get("alive"):
                     await call("/respawn", {})
+                    await asyncio.sleep(1)
                     continue
                 return out(brief(st))
-            await asyncio.sleep(0.25)
-        return out({"error": "player did not appear"})
+            await asyncio.sleep(0.5)
+        return out({"error": "the player did not appear within 60 s; is the server up? (./mca status)"})
     except BridgeError as e:
         return err(e)
+
+
+@mcp.tool()
+async def see(width: int = 640) -> list:
+    """What the player sees right now: a first-person frame from the client (HUD included: health, food, hotbar), plus the crosshair target and a short state."""
+    try:
+        st = await call("/state")
+    except BridgeError as e:
+        return [err(e)]
+    img = await frame(max(160, min(width, 1280)))
+    return [out(brief(st))] + ([img] if img else ["(no frame available)"])
 
 
 @mcp.tool()
@@ -168,7 +200,7 @@ async def respawn() -> str:
 
 @mcp.tool()
 async def observe() -> str:
-    """Full state: position, health, food, time, full inventory and hotbar, armor, mobs within 16 blocks, visible block types within 10 blocks (count and nearest position), and who controls the player."""
+    """Full state: position, health, food, time, full inventory and hotbar, armor, what the crosshair is on, mobs within 16 blocks, visible block types within 10 blocks (count and nearest position), and who controls the player."""
     try:
         return out(await call("/state"))
     except BridgeError as e:
@@ -289,14 +321,14 @@ async def stop_script() -> str:
 
 @mcp.tool()
 async def test_in_arena(source: str, mobs: list[dict] | None = None, kit: list[str] | None = None, max_seconds: float = 60) -> str:
-    """Try a script in the arena: a sealed stone room far away, with a separate test player, before using it for real.
+    """Try a script in the arena: a sealed stone room far away, with a separate headless test player on the server, before using it for real.
     mobs: e.g. [{"type": "zombie", "count": 2}, {"type": "skeleton", "count": 1}] (max 8 per type).
     kit: items the test player starts with, e.g. ["stone_sword", "bread x4", "shield"].
     Returns outcome, mobs killed, health left, the script's log, and a death replay if it died.
     The main player is protected while the arena runs."""
     try:
         r = await call("/arena", {"source": source, "mobs": mobs or [{"type": "zombie", "count": 1}],
-                                  "kit": kit or [], "max_seconds": max_seconds}, timeout=max_seconds + 60)
+                                  "kit": kit or [], "max_seconds": max_seconds}, timeout=max_seconds + 60, base=SERVER_BRIDGE)
         r["events"] = _slim_events(r.get("events", []))
         return out(r)
     except BridgeError as e:
@@ -406,11 +438,11 @@ async def set_time_mode(manual_time_mode: str | None = None, auto_freeze: bool |
         return err(e)
 
 
-async def _act(action: str, **kw) -> str:
+async def _act(action: str, **kw) -> list:
     try:
         r = await call("/act", {"action": action, **{k: v for k, v in kw.items() if v is not None}}, timeout=120)
     except BridgeError as e:
-        return err(e)
+        return [err(e)]
     r["state"] = brief(r.get("state", {}))
     if "events" in r:
         r["events"] = _slim_events(r["events"])
@@ -418,119 +450,132 @@ async def _act(action: str, **kw) -> str:
         await _events_since_last(0)  # these events were returned here
     except BridgeError:
         pass
-    return out(r)
+    img = await frame() if FRAMES else None
+    return [out(r)] + ([img] if img else [])
 
 
 @mcp.tool()
-async def walk_to(x: float, y: float, z: float, range: float = 1.0) -> str:
+async def walk_to(x: float, y: float, z: float, range: float = 1.0) -> list:
     """Walk to a position (pathfinding; it never digs or builds). Advances time until arrived, stuck, or 30 s. Max 96 blocks away."""
     return await _act("walk_to", x=x, y=y, z=z, range=range)
 
 
 @mcp.tool()
-async def look_at(x: float, y: float, z: float) -> str:
-    """Turn to look at a point."""
+async def walk_near(x: int, y: int, z: int) -> list:
+    """Walk until the block at x y z is within reach and in plain view (to mine or use it). Use this instead of walk_to when the target is a block you want to touch."""
+    return await _act("walk_near", x=x, y=y, z=z)
+
+
+@mcp.tool()
+async def look_at(x: float, y: float, z: float) -> list:
+    """Turn the view to look at a point (the crosshair lands there)."""
     return await _act("look_at", x=x, y=y, z=z)
 
 
 @mcp.tool()
-async def attack(entity_id: int) -> str:
-    """Hit an entity within reach (3 blocks, line of sight). Damage depends on the held weapon and the cooldown."""
+async def look(yaw: float, pitch: float = 0) -> list:
+    """Set the view direction: yaw 0 = south, 90 = west, 180 = north, -90 = east; pitch -90 = up, 90 = down."""
+    return await _act("look", yaw=yaw, pitch=pitch)
+
+
+@mcp.tool()
+async def attack(entity_id: int) -> list:
+    """Hit an entity within reach (3 blocks): aims the crosshair at it and left-clicks. Fails if something else is under the crosshair. Damage depends on the held weapon and the cooldown."""
     return await _act("attack", id=entity_id)
 
 
 @mcp.tool()
-async def mine_block(x: int, y: int, z: int) -> str:
-    """Break a block within reach (4.5 blocks, line of sight) with the held tool, at real speed. Drops land nearby; walk over them."""
+async def mine_block(x: int, y: int, z: int) -> list:
+    """Break a block within reach (4.5 blocks): crosshair on it, left button held until it breaks, at real speed for the held tool. Drops land nearby; walk over them."""
     return await _act("mine", x=x, y=y, z=z)
 
 
 @mcp.tool()
-async def place_block(x: int, y: int, z: int, item: str | None = None) -> str:
+async def place_block(x: int, y: int, z: int, item: str | None = None) -> list:
     """Place a block (from the inventory) at x y z, against a solid neighbour within reach."""
     return await _act("place", x=x, y=y, z=z, item=item)
 
 
 @mcp.tool()
-async def use_item(item: str | None = None) -> str:
+async def use_item(item: str | None = None) -> list:
     """Use the held item, or the named one (eat, drink, equip armor, throw). Eating runs until finished."""
     return await _act("use", item=item)
 
 
 @mcp.tool()
-async def use_block(x: int, y: int, z: int) -> str:
+async def use_block(x: int, y: int, z: int) -> list:
     """Right-click a block: open/close a door, sleep in a bed, press a button."""
     return await _act("use_on", x=x, y=y, z=z)
 
 
 @mcp.tool()
-async def select_slot(slot: int) -> str:
+async def select_slot(slot: int) -> list:
     """Select hotbar slot 0-8."""
     return await _act("select", slot=slot)
 
 
 @mcp.tool()
-async def equip(item: str) -> str:
+async def equip(item: str) -> list:
     """Hold an item in the main hand (moves it to the hotbar if needed)."""
     return await _act("equip", item=item)
 
 
 @mcp.tool()
-async def craft(item: str, count: int = 1) -> str:
-    """Craft an item from the inventory by its recipe. 3x3 recipes need a crafting_table within reach."""
+async def craft(item: str, count: int = 1) -> list:
+    """Craft an item: opens the crafting table (3x3 recipes, needs one within reach) or uses the inventory grid, clicks the recipe in the recipe book and shift-clicks the result, until count is made. Only unlocked recipes (you have had an ingredient) are in the recipe book."""
     return await _act("craft", item=item, count=count)
 
 
 @mcp.tool()
-async def drop_item(item: str, count: int = 64) -> str:
+async def drop_item(item: str, count: int = 64) -> list:
     """Drop items from the inventory."""
     return await _act("toss", item=item, count=count)
 
 
 @mcp.tool()
-async def open_container(x: int, y: int, z: int) -> str:
-    """Open a chest, barrel or furnace within reach and list its slots."""
+async def open_container(x: int, y: int, z: int) -> list:
+    """Right-click a chest, barrel or furnace within reach, wait for its screen, and list its slots."""
     return await _act("open_container", x=x, y=y, z=z)
 
 
 @mcp.tool()
-async def container_put(item: str, count: int = 64, slot: int = -1) -> str:
-    """Move items into the open container. Furnace: slot 0 input, 1 fuel."""
+async def container_put(item: str, count: int = 64, slot: int = -1) -> list:
+    """Move items into the open container with real clicks (shift-click, or pick up and place for exact counts). Furnace: give slot 0 (input) or 1 (fuel)."""
     return await _act("container_put", item=item, count=count, slot=slot)
 
 
 @mcp.tool()
-async def container_take(item: str = "*", count: int = 64, slot: int = -1) -> str:
+async def container_take(item: str = "*", count: int = 64, slot: int = -1) -> list:
     """Take items from the open container ('*' = anything; furnace output is slot 2)."""
     return await _act("container_take", item=item, count=count, slot=slot)
 
 
 @mcp.tool()
-async def close_container() -> str:
+async def close_container() -> list:
     """Close the open container."""
     return await _act("close_container")
 
 
 @mcp.tool()
-async def chat(message: str) -> str:
+async def chat(message: str) -> list:
     """Say something in the game chat (players watching can read it)."""
     return await _act("chat", message=message)
 
 
 @mcp.tool()
-async def move(forward: float = 1, strafe: float = 0, ticks: int = 10, jump: bool = False) -> str:
+async def move(forward: float = 1, strafe: float = 0, ticks: int = 10, jump: bool = False) -> list:
     """Hold movement keys for some ticks (20 ticks = 1 s), then release. forward/strafe in -1..1 (strafe +1 = left). For short precise moves; use walk_to for distance."""
     return await _act("move", forward=forward, strafe=strafe, ticks=ticks, jump=jump)
 
 
 @mcp.tool()
-async def jump() -> str:
+async def jump() -> list:
     """Jump once."""
     return await _act("jump")
 
 
 @mcp.tool()
-async def wait_ticks(ticks: int = 20) -> str:
+async def wait_ticks(ticks: int = 20) -> list:
     """Let time pass (max 1200 ticks = 60 s) while in manual control, for example to let a furnace smelt or regain health."""
     return await _act("wait", ticks=ticks)
 

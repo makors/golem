@@ -1,0 +1,17 @@
+onboardAccessibility:false
+pauseOnLostFocus:false
+tutorialStep:none
+skipMultiplayerWarning:true
+joinedFirstServer:true
+narratorHotkey:false
+maxFps:30
+renderDistance:6
+simulationDistance:6
+graphicsMode:0
+renderClouds:"false"
+particles:2
+entityShadows:false
+ao:false
+biomeBlendRadius:0
+guiScale:2
+soundCategory_master:0.0

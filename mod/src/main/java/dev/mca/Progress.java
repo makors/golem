@@ -2,8 +2,7 @@ package dev.mca;
 
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
-import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.Player;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -16,13 +15,14 @@ import java.time.format.DateTimeFormatter;
  * events.jsonl (everything) and progress.log (one readable line per thing that matters).
  */
 public final class Progress {
-    static final Path DIR = Paths.get("agent-logs");
+    static Path DIR = Paths.get(McaMod.env("MCA_LOG_DIR", "agent-logs"));
     static final Gson GSON = new Gson();
     static final DateTimeFormatter TS = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
-    static MinecraftServer server;
+    /** Game time source for the "[day N HH:MM]" stamp (the server's or the client's world). */
+    static java.util.function.LongSupplier dayTime = () -> -1;
 
-    static void init(MinecraftServer s) {
-        server = s;
+    public static void init(java.util.function.LongSupplier time) {
+        dayTime = time;
         try { Files.createDirectories(DIR); } catch (IOException ignored) {}
     }
 
@@ -33,8 +33,8 @@ public final class Progress {
     }
 
     static String gameClock() {
-        if (server == null) return "";
-        long t = server.overworld().getDayTime();
+        long t = dayTime.getAsLong();
+        if (t < 0) return "";
         long day = t / 24000 + 1;
         long tod = (t + 6000) % 24000;
         return String.format("day %d %02d:%02d", day, tod / 1000, (tod % 1000) * 60 / 1000);
@@ -62,7 +62,7 @@ public final class Progress {
     static String str(JsonObject e, String k) { return e.has(k) && !e.get(k).isJsonNull() ? e.get(k).getAsString() : ""; }
 
     /** A status line every few minutes so the log shows the agent was alive and where. */
-    static void status(Bot bot, ServerPlayer p) {
+    public static void status(Bot bot, Player p) {
         JsonObject inv = Observe.inventory(p).getAsJsonObject("items");
         StringBuilder items = new StringBuilder();
         int n = 0;

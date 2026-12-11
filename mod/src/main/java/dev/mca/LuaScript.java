@@ -5,7 +5,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
 import net.minecraft.core.BlockPos;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.Entity;
 import org.luaj.vm2.*;
 import org.luaj.vm2.compiler.LuaC;
@@ -111,7 +111,7 @@ public final class LuaScript {
         }
     }
 
-    public void tick(ServerPlayer p, List<JsonObject> hurts) {
+    public void tick(Player p, List<JsonObject> hurts) {
         if (bot.script != this) return;
         ticksRun++;
         currentLimit = budget;
@@ -242,7 +242,7 @@ public final class LuaScript {
         });
     }
 
-    private ServerPlayer p() { return bot.requirePlayer(); }
+    private Player p() { return bot.requirePlayer(); }
 
     private static String str(Varargs a, int i, String def) { return a.isnoneornil(i) ? def : a.checkjstring(i); }
 
@@ -312,7 +312,7 @@ public final class LuaScript {
 
         // queries
         def("self", a -> {
-            ServerPlayer p = p();
+            Player p = p();
             LuaTable t = new LuaTable();
             t.set("x", p.getX()); t.set("y", p.getY()); t.set("z", p.getZ());
             BlockPos b = p.blockPosition();
@@ -329,7 +329,7 @@ public final class LuaScript {
         def("state", a -> toLua(Observe.state(bot, p())));
         def("inventory", a -> toLua(Observe.inventory(p()).getAsJsonObject("items")));
         def("count", a -> {
-            ServerPlayer p = p();
+            Player p = p();
             int n = 0;
             for (int i = 0; i < 36; i++) if (Names.itemMatches(p.getInventory().getItem(i), a.checkjstring(1))) n += p.getInventory().getItem(i).getCount();
             return LuaValue.valueOf(n);
@@ -337,7 +337,7 @@ public final class LuaScript {
         def("blockAt", a -> { int[] c = xyz(a, 1); return LuaValue.valueOf(Observe.blockName(p().level().getBlockState(new BlockPos(c[0], c[1], c[2])))); });
         def("findBlocks", a -> toLua(Observe.findBlocks(p(), a.checkjstring(1), a.optint(2, 16), a.optint(3, 10))));
         def("mobs", a -> {
-            ServerPlayer p = p();
+            Player p = p();
             JsonArray arr = new JsonArray();
             for (Entity e : Observe.mobs(p, Math.min(a.optdouble(1, 16), 32), a.optboolean(2, true))) arr.add(Observe.entityJson(p, e));
             return toLua(arr);
@@ -346,10 +346,20 @@ public final class LuaScript {
         def("time", a -> toLua(Observe.state(bot, p()).getAsJsonObject("time")));
         def("job", a -> bot.job == null ? LuaValue.NIL : LuaValue.valueOf(bot.job.describe()));
         def("busy", a -> LuaValue.valueOf(bot.job != null));
+        def("lastJob", a -> bot.lastOutcome == null ? LuaValue.NIL : toLua(outcomeJson(bot.lastOutcome)));
+        def("container", a -> toLua(bot.containerView()));
         def("attackReady", a -> LuaValue.valueOf(p().getAttackStrengthScale(0.5f) >= 0.95f));
         def("canReach", a -> { int[] c = xyz(a, 1); return LuaValue.valueOf(p().isWithinBlockInteractionRange(new BlockPos(c[0], c[1], c[2]), 0)); });
         def("standable", a -> { int[] c = xyz(a, 1); return LuaValue.valueOf(Pathfinder.standable(p().level(), new BlockPos(c[0], c[1], c[2]))); });
         def("view", a -> toLua(Observe.view(p(), a.optint(1, 6))));
+    }
+
+    static JsonObject outcomeJson(Job.Outcome o) {
+        JsonObject j = new JsonObject();
+        j.addProperty("ok", o.ok());
+        j.addProperty("reason", o.reason());
+        if (o.data() != null) j.add("data", o.data());
+        return j;
     }
 
     // ------------------------------------------------------------ JSON <-> Lua

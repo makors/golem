@@ -5,8 +5,12 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 RUN="${MCA_RUN:-$ROOT/run}"
 SRV="$RUN/server"
+CLI="$RUN/client"
 UNIT=minecraft-agent
+CLIENT_UNIT=minecraft-agent-client
 PLAY_UNIT=minecraft-agent-play
+BOT_NAME="${MCA_BOT_NAME:-Claude}"
+CLIENT_PORT="${MCA_CLIENT_PORT:-25581}"
 # shellcheck source=server/versions.env
 source "$ROOT/server/versions.env"
 
@@ -48,9 +52,30 @@ build_mod() {
   say "Building the mod"
   local jdk; jdk=$(build_jdk)
   ( cd "$ROOT/mod" && JAVA_HOME="$(readlink -f "$jdk")" ./gradlew -q --no-daemon build )
-  # copy then rename: a running server keeps reading its old jar
-  cp "$ROOT"/mod/build/libs/minecraft-agent-mod.jar "$SRV/mods/.minecraft-agent-mod.jar.new"
-  mv -f "$SRV/mods/.minecraft-agent-mod.jar.new" "$SRV/mods/minecraft-agent-mod.jar"
+  # copy then rename: a running game keeps reading its old jar
+  local d
+  for d in "$SRV/mods" "$CLI/mods"; do
+    mkdir -p "$d"
+    cp "$ROOT"/mod/build/libs/minecraft-agent-mod.jar "$d/.minecraft-agent-mod.jar.new"
+    mv -f "$d/.minecraft-agent-mod.jar.new" "$d/minecraft-agent-mod.jar"
+  done
+}
+
+# The agent's body: a real Minecraft Java client (Fabric), installed by portablemc into run/client.
+setup_client() {
+  say "Client ($MC_VERSION, Fabric $FABRIC_LOADER) for $BOT_NAME"
+  mkdir -p "$CLI/mods"
+  uvx --quiet "portablemc==$PORTABLEMC_VERSION" --main-dir "$CLI" start "fabric:$MC_VERSION:$FABRIC_LOADER" --dry -u "$BOT_NAME" >/dev/null
+  cp "$SRV/mods/fabric-api.jar" "$CLI/mods/fabric-api.jar"
+  if [[ ! -f "$CLI/options.txt" ]]; then cp "$ROOT/server/client-options.txt" "$CLI/options.txt"; fi
+  if [[ -f /etc/NIXOS ]]; then   # the game's own JVM needs libGL/X11 paths on NixOS
+    local lp=/run/opengl-driver/lib p
+    for p in libglvnd xorg.libX11 xorg.libXext xorg.libXcursor xorg.libXrandr xorg.libXxf86vm xorg.libXi \
+             xorg.libXrender xorg.libXfixes xorg.libxcb xorg.libXau xorg.libXdmcp alsa-lib libpulseaudio; do
+      lp="$lp:$(nix build --no-link --print-out-paths "nixpkgs#$p.out" 2>/dev/null | head -1)/lib"
+    done
+    echo "$lp" > "$CLI/ld-library-path"
+  fi
 }
 
 cmd_setup() {
@@ -68,6 +93,10 @@ cmd_setup() {
   if [[ $accept == 1 ]]; then echo "eula=true" > "$SRV/eula.txt"; fi
   [[ -f "$SRV/eula.txt" ]] && grep -q 'eula=true' "$SRV/eula.txt" \
     || die "accept the Minecraft EULA (https://aka.ms/MinecraftEULA): ./mca setup --accept-eula"
+  # the client logs in offline (no Microsoft account), so the server must be offline-mode and local-only
+  sed -i -e 's/^online-mode=.*/online-mode=false/' -e 's/^server-ip=.*/server-ip=127.0.0.1/' "$SRV/server.properties"
+  grep -q '^server-ip=' "$SRV/server.properties" || echo 'server-ip=127.0.0.1' >> "$SRV/server.properties"
+  setup_client
   build_mod
   say "Agent (Python)"
   ( cd "$ROOT/agent" && uv sync -q )
@@ -83,6 +112,7 @@ Description=minecraft-agent: Minecraft server
 
 [Service]
 WorkingDirectory=$SRV
+Environment=MCA_BOT_NAME=$BOT_NAME
 ExecStart=$(java_bin) -Xms2G -Xmx${MCA_SERVER_RAM:-4G} -jar fabric-server-launch.jar nogui
 SuccessExitStatus=0 143
 Restart=on-failure
@@ -92,7 +122,34 @@ TimeoutStopSec=90
 [Install]
 WantedBy=default.target
 EOF
+  cat > "$d/$CLIENT_UNIT.service" <<EOF
+[Unit]
+Description=minecraft-agent: the agent's Minecraft client ($BOT_NAME)
+After=$UNIT.service
+
+[Service]
+Environment=PATH=$PATH
+Environment=MCA_BOT_NAME=$BOT_NAME
+${MCA_DISPLAY:+Environment=MCA_DISPLAY=$MCA_DISPLAY}
+ExecStart=$ROOT/server/client.sh
+Restart=on-failure
+RestartSec=15
+TimeoutStopSec=30
+
+[Install]
+WantedBy=default.target
+EOF
   systemctl --user daemon-reload
+}
+
+client_get() { curl -sf --max-time "${2:-5}" "http://127.0.0.1:$CLIENT_PORT$1"; }
+
+wait_client() {
+  for _ in $(seq 1 180); do
+    if client_get /client | grep -q '"connected":true'; then return 0; fi
+    sleep 1
+  done
+  die "the client did not join; see ./mca logs client"
 }
 
 wait_ready() {
@@ -111,22 +168,27 @@ cmd_start() {
     sed -i 's/accept-download: false/accept-download: true/' "$bm"   # BlueMap needs the client jar's textures
     python3 "$ROOT/agent/mca_agent/rcon.py" bluemap reload >/dev/null || true
   fi
-  say "Server is up on port 25565 ($MC_VERSION). Map: http://localhost:8100"
+  say "Server is up on 127.0.0.1:25565 ($MC_VERSION). Map: http://localhost:8100"
+  systemctl --user start "$CLIENT_UNIT"
+  echo "starting $BOT_NAME's client..."; wait_client
+  say "$BOT_NAME is in the world. See what it sees: ./mca frame"
 }
 
 cmd_stop() {
   systemctl --user stop "$PLAY_UNIT" 2>/dev/null || true
+  systemctl --user stop "$CLIENT_UNIT" 2>/dev/null || true
   systemctl --user stop "$UNIT"; echo "stopped"
 }
 
 cmd_status() {
   printf 'server: %s\n' "$(systemctl --user is-active "$UNIT" || true)"
+  printf 'client: %s %s\n' "$(systemctl --user is-active "$CLIENT_UNIT" || true)" "$(client_get /client 2 || true)"
   printf 'claude: %s\n' "$(systemctl --user is-active "$PLAY_UNIT" 2>/dev/null || echo inactive)"
   [[ -f "$RUN/goal" ]] && printf 'goal:   %s\n' "$(cat "$RUN/goal")"
   if python3 "$ROOT/agent/mca_agent/rcon.py" list >/dev/null 2>&1; then
     python3 "$ROOT/agent/mca_agent/rcon.py" list
   fi
-  [[ -f "$SRV/agent-logs/progress.log" ]] && { echo "--- progress (last 8)"; tail -8 "$SRV/agent-logs/progress.log"; }
+  [[ -f "$RUN/agent-logs/progress.log" ]] && { echo "--- progress (last 8)"; tail -8 "$RUN/agent-logs/progress.log"; }
   return 0
 }
 
@@ -135,10 +197,11 @@ cmd_cmd() { python3 "$ROOT/agent/mca_agent/rcon.py" "$@"; }
 cmd_logs() {
   case "${1:-server}" in
     server) journalctl --user -u "$UNIT" -n 100 -f ;;
-    progress) tail -n 50 -f "$SRV/agent-logs/progress.log" ;;
+    client) journalctl --user -u "$CLIENT_UNIT" -n 100 -f ;;
+    progress) tail -n 50 -f "$RUN/agent-logs/progress.log" ;;
     claude) local s; s=$(ls -1d "$RUN"/sessions/*/ 2>/dev/null | tail -1); [[ -n $s ]] || die "no ./mca play session yet"
             tail -n 20 -f "$s/play.log" ;;
-    *) die "logs server|progress|claude" ;;
+    *) die "logs server|client|progress|claude" ;;
   esac
 }
 
@@ -158,16 +221,16 @@ cmd_play() {
 
 cmd_halt() {
   systemctl --user stop "$PLAY_UNIT" 2>/dev/null && echo "stopped Claude" || echo "Claude was not playing"
-  curl -s -XPOST -d "{\"why\":\"./mca halt\"}" http://127.0.0.1:25580/script/stop >/dev/null 2>&1 || true   # world freezes once nobody controls the player
+  curl -s -XPOST -d "{\"why\":\"./mca halt\"}" http://127.0.0.1:$CLIENT_PORT/script/stop >/dev/null 2>&1 || true   # world freezes once nobody controls the player
 }
 
 cmd_report() {
   local r; r=$(ls -1 "$RUN"/reports/*.md 2>/dev/null | tail -1 || true)
   if [[ -n $r ]]; then say "Report: $r"; cat "$r"; else echo "no report yet (Claude writes one with write_report)"; fi
-  if [[ -f "$SRV/agent-logs/progress.log" ]]; then
-    echo; say "Progress log (last 30 lines of $SRV/agent-logs/progress.log)"; tail -30 "$SRV/agent-logs/progress.log"
+  if [[ -f "$RUN/agent-logs/progress.log" ]]; then
+    echo; say "Progress log (last 30 lines of $RUN/agent-logs/progress.log)"; tail -30 "$RUN/agent-logs/progress.log"
     echo; printf 'deaths: %s   scripts run: %s   skills: %s\n' \
-      "$(grep -c 'DIED' "$SRV/agent-logs/progress.log")" "$(grep -c 'started$' "$SRV/agent-logs/progress.log")" \
+      "$(grep -c 'DIED' "$RUN/agent-logs/progress.log")" "$(grep -c 'started$' "$RUN/agent-logs/progress.log")" \
       "$(ls "$ROOT"/skills/*.lua 2>/dev/null | wc -l)"
   fi
 }
@@ -176,8 +239,24 @@ cmd_reset() {
   local yes=0; for a in "$@"; do [[ $a == --yes ]] && yes=1; done
   [[ $yes == 1 ]] || die "this deletes the world. Run: ./mca reset --yes"
   cmd_stop || true
-  rm -rf "$SRV/world" "$SRV/bluemap/web/maps" "$SRV/agent-logs"
+  rm -rf "$SRV/world" "$SRV/bluemap/web/maps" "$SRV/agent-logs" "$RUN/agent-logs" "$RUN/frames"
   echo "world deleted; ./mca start makes a new one"
+}
+
+cmd_frame() { # save what the agent sees right now
+  local out=${1:-$RUN/frame.png}
+  client_get "/frame?width=${2:-1280}" 15 > "$out" || die "no frame (is the client up? ./mca status)"
+  echo "$out"
+}
+
+cmd_timelapse() { # stitch the saved POV frames of one day into a video
+  local day=${1:-$(date +%F)} out
+  [[ -d "$RUN/frames/$day" ]] || die "no frames for $day in $RUN/frames"
+  out="$RUN/timelapse-$day.mp4"
+  command -v ffmpeg >/dev/null || die "needs ffmpeg"
+  ffmpeg -loglevel error -y -framerate "${MCA_TIMELAPSE_FPS:-12}" -pattern_type glob -i "$RUN/frames/$day/*.jpg" \
+    -c:v libx264 -pix_fmt yuv420p "$out"
+  echo "$out ($(ls "$RUN/frames/$day" | wc -l) frames)"
 }
 
 cmd_help() {
@@ -189,16 +268,19 @@ cmd_help() {
 ./mca report                print the latest session report
 ./mca mcp                   the MCP server (Claude Code runs this; see README)
 ./mca cmd <command>         run a server command, e.g. ./mca cmd tick freeze
-./mca logs [server|progress|claude]
+./mca frame [file.png]      save what the agent sees right now (its first-person view)
+./mca timelapse [YYYY-MM-DD] stitch the day's saved POV frames into an mp4
+./mca logs [server|client|progress|claude]
 ./mca reset --yes           delete the world
 EOF
 }
 
 sub=${1:-help}; shift || true
 case "$sub" in
-  setup|start|stop|status|cmd|logs|reset|help|play|halt|report) "cmd_$sub" "$@" ;;
+  setup|start|stop|status|cmd|logs|reset|help|play|halt|report|frame|timelapse) "cmd_$sub" "$@" ;;
   mcp) exec uv run --quiet --directory "$ROOT/agent" mca-mcp ;;   # stdio MCP server for Claude Code
   build) build_mod; echo "restart the server to load it: ./mca restart" ;;
-  restart) systemctl --user restart "$UNIT"; echo "restarting..."; wait_ready; echo "up" ;;
+  restart) systemctl --user restart "$UNIT"; echo "restarting..."; wait_ready
+           systemctl --user restart "$CLIENT_UNIT"; wait_client; echo "up" ;;
   *) [[ -f "$ROOT/server/mca-$sub.sh" ]] && source "$ROOT/server/mca-$sub.sh" "$@" || { cmd_help; exit 1; } ;;
 esac

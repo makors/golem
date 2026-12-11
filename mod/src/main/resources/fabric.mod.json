@@ -3,9 +3,14 @@
   "id": "minecraft-agent",
   "version": "${version}",
   "name": "minecraft-agent",
-  "description": "Lets an LLM agent control a server-side fake player through sandboxed Lua scripts.",
+  "description": "Lets an LLM agent play Minecraft through a real client, with sandboxed Lua scripts and manual control.",
   "license": "MIT",
-  "environment": "server",
-  "entrypoints": { "main": ["dev.mca.McaMod"] },
-  "depends": { "fabricloader": ">=0.20.0", "minecraft": "1.21.11", "fabric-api": "*", "carpet": "*" }
+  "environment": "*",
+  "entrypoints": {
+    "main": ["dev.mca.McaMod"],
+    "client": ["dev.mca.client.ClientMod"]
+  },
+  "mixins": ["minecraft-agent.mixins.json"],
+  "depends": { "fabricloader": ">=0.20.0", "minecraft": "1.21.11", "fabric-api": "*" },
+  "recommends": { "carpet": "*" }
 }

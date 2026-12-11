@@ -3,6 +3,7 @@ package dev.mca;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.state.BlockState;
@@ -10,7 +11,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
-/** Holds left click on a block until it breaks, at real mining speed for the held tool. */
+/** Server-side (fake player) mining. Holds left click on a block until it breaks, at real mining speed for the held tool. */
 public final class MineJob implements Job {
     private final BlockPos pos;
     private float progress;
@@ -23,7 +24,9 @@ public final class MineJob implements Job {
 
     public String describe() { return "mining " + blockName + " at " + pos.toShortString() + " (" + Math.round(progress * 100) + "%)"; }
 
-    public Outcome tick(Bot bot, ServerPlayer p) {
+    public Outcome tick(Bot b, Player pl) {
+        FakeBot bot = (FakeBot) b;
+        ServerPlayer p = (ServerPlayer) pl;
         ServerLevel level = p.level();
         BlockState s = level.getBlockState(pos);
         if (blockName == null) blockName = Observe.blockName(s);
@@ -50,5 +53,5 @@ public final class MineJob implements Job {
         return null;
     }
 
-    public void cancel(Bot bot, ServerPlayer p) { p.level().destroyBlockProgress(p.getId(), pos, -1); }
+    public void cancel(Bot bot, Player p) { ((ServerPlayer) p).level().destroyBlockProgress(p.getId(), pos, -1); }
 }

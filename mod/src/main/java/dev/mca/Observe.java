@@ -5,8 +5,8 @@ import com.google.gson.JsonObject;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
@@ -30,8 +30,8 @@ public final class Observe {
 
     static double r(double v) { return Math.round(v * 10) / 10.0; }
 
-    public static JsonObject state(Bot bot, ServerPlayer p) {
-        ServerLevel level = p.level();
+    public static JsonObject state(Bot bot, Player p) {
+        Level level = p.level();
         JsonObject o = new JsonObject();
         JsonObject pos = new JsonObject();
         pos.addProperty("x", r(p.getX()));
@@ -78,11 +78,13 @@ public final class Observe {
         if (armor.size() > 0) o.add("equipment", armor);
         o.add("mobs", mobsJson(p, 16));
         o.add("nearby_blocks", nearbyBlocks(p, 10));
+        JsonObject ch = bot.crosshair();
+        if (ch != null) o.add("crosshair", ch);
         o.add("control", bot.control());
         return o;
     }
 
-    public static JsonObject inventory(ServerPlayer p) {
+    public static JsonObject inventory(Player p) {
         Inventory inv = p.getInventory();
         JsonObject o = new JsonObject();
         JsonArray hotbar = new JsonArray();
@@ -102,7 +104,7 @@ public final class Observe {
         return o;
     }
 
-    public static List<Entity> mobs(ServerPlayer p, double radius, boolean hostileOnly) {
+    public static List<Entity> mobs(Player p, double radius, boolean hostileOnly) {
         List<Entity> list = p.level().getEntities(p, p.getBoundingBox().inflate(radius),
                 e -> e instanceof LivingEntity le && le.isAlive() && (!hostileOnly || e instanceof Enemy)
                         && e.distanceTo(p) <= radius);
@@ -110,7 +112,7 @@ public final class Observe {
         return list;
     }
 
-    public static JsonObject entityJson(ServerPlayer p, Entity e) {
+    public static JsonObject entityJson(Player p, Entity e) {
         JsonObject m = new JsonObject();
         m.addProperty("id", e.getId());
         m.addProperty("type", typeName(e));
@@ -125,7 +127,7 @@ public final class Observe {
         return m;
     }
 
-    public static JsonArray mobsJson(ServerPlayer p, double radius) {
+    public static JsonArray mobsJson(Player p, double radius) {
         JsonArray a = new JsonArray();
         int n = 0;
         for (Entity e : mobs(p, radius, false)) {
@@ -136,7 +138,7 @@ public final class Observe {
     }
 
     /** Dropped items nearby (things to pick up by walking over them). */
-    public static JsonArray items(ServerPlayer p, double radius) {
+    public static JsonArray items(Player p, double radius) {
         JsonArray a = new JsonArray();
         List<Entity> list = p.level().getEntities(p, p.getBoundingBox().inflate(radius), e -> e instanceof ItemEntity);
         list.sort(Comparator.comparingDouble(e -> e.distanceTo(p)));
@@ -144,7 +146,7 @@ public final class Observe {
         return a;
     }
 
-    static boolean exposed(ServerLevel level, BlockPos pos) {
+    static boolean exposed(Level level, BlockPos pos) {
         for (Direction d : Direction.values()) {
             BlockPos n = pos.relative(d);
             BlockState s = level.getBlockState(n);
@@ -154,8 +156,8 @@ public final class Observe {
     }
 
     /** For each visible block type within radius: count and nearest position. Hidden blocks are not listed. */
-    public static JsonObject nearbyBlocks(ServerPlayer p, int radius) {
-        ServerLevel level = p.level();
+    public static JsonObject nearbyBlocks(Player p, int radius) {
+        Level level = p.level();
         BlockPos c = p.blockPosition();
         Map<String, Integer> count = new HashMap<>();
         Map<String, BlockPos> nearest = new HashMap<>();
@@ -188,8 +190,8 @@ public final class Observe {
     }
 
     /** Nearest visible blocks matching a name or #tag. */
-    public static JsonArray findBlocks(ServerPlayer p, String name, int radius, int max) {
-        ServerLevel level = p.level();
+    public static JsonArray findBlocks(Player p, String name, int radius, int max) {
+        Level level = p.level();
         BlockPos c = p.blockPosition();
         radius = Math.min(radius, 32);
         List<BlockPos> found = new ArrayList<>();
@@ -221,8 +223,8 @@ public final class Observe {
      * Top-down slices around the player: one grid per y level (feet-1 .. feet+2).
      * North is up. '@' is the player, '.' is air, other blocks get a letter from the legend.
      */
-    public static JsonObject view(ServerPlayer p, int radius) {
-        ServerLevel level = p.level();
+    public static JsonObject view(Player p, int radius) {
+        Level level = p.level();
         radius = Math.max(2, Math.min(radius, 12));
         BlockPos c = p.blockPosition();
         Map<String, Character> legend = new LinkedHashMap<>();

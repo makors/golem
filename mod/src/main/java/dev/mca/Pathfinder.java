@@ -2,7 +2,7 @@ package dev.mca;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.Level;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -20,7 +20,7 @@ public final class Pathfinder {
 
     private record Node(BlockPos pos, double g, double f, Node parent) {}
 
-    public static boolean passable(ServerLevel level, BlockPos p) {
+    public static boolean passable(Level level, BlockPos p) {
         BlockState s = level.getBlockState(p);
         if (dangerous(s)) return false;
         return s.getCollisionShape(level, p).isEmpty();
@@ -33,12 +33,12 @@ public final class Pathfinder {
                 || s.is(Blocks.WITHER_ROSE) || s.is(Blocks.COBWEB);
     }
 
-    public static boolean water(ServerLevel level, BlockPos p) {
+    public static boolean water(Level level, BlockPos p) {
         return level.getBlockState(p).getFluidState().is(FluidTags.WATER);
     }
 
     /** Why a player cannot stand with feet at p, or null if it can. */
-    public static String whyNotStandable(ServerLevel level, BlockPos p) {
+    public static String whyNotStandable(Level level, BlockPos p) {
         if (!passable(level, p)) return "the feet block " + p.toShortString() + " is " + Observe.blockName(level.getBlockState(p));
         if (!passable(level, p.above())) return "the head block " + p.above().toShortString() + " is " + Observe.blockName(level.getBlockState(p.above())) + " (a player needs 2 blocks of space)";
         if (water(level, p)) return null;
@@ -49,7 +49,7 @@ public final class Pathfinder {
     }
 
     /** Can a player stand with feet at p? */
-    public static boolean standable(ServerLevel level, BlockPos p) {
+    public static boolean standable(Level level, BlockPos p) {
         if (!passable(level, p) || !passable(level, p.above())) return false;
         if (water(level, p)) return true; // swimming
         BlockState below = level.getBlockState(p.below());
@@ -59,12 +59,12 @@ public final class Pathfinder {
 
     public interface Goal { boolean reached(BlockPos feet); }
 
-    public static Result find(ServerLevel level, BlockPos start, BlockPos goal, double range, int maxNodes) {
+    public static Result find(Level level, BlockPos start, BlockPos goal, double range, int maxNodes) {
         return find(level, start, goal, feet -> Math.sqrt(feet.distSqr(goal)) <= range, maxNodes);
     }
 
     /** Goal: standing at feet, the eyes are within reach of the block and see it. */
-    public static Goal nearBlock(ServerLevel level, BlockPos block, double reach) {
+    public static Goal nearBlock(Level level, BlockPos block, double reach) {
         return feet -> {
             net.minecraft.world.phys.Vec3 eye = new net.minecraft.world.phys.Vec3(feet.getX() + 0.5, feet.getY() + 1.62, feet.getZ() + 0.5);
             if (new net.minecraft.world.phys.AABB(block).distanceToSqr(eye) >= reach * reach) return false;
@@ -75,7 +75,7 @@ public final class Pathfinder {
         };
     }
 
-    public static Result find(ServerLevel level, BlockPos start, BlockPos goal, Goal done, int maxNodes) {
+    public static Result find(Level level, BlockPos start, BlockPos goal, Goal done, int maxNodes) {
         PriorityQueue<Node> open = new PriorityQueue<>(Comparator.comparingDouble(Node::f));
         Map<BlockPos, Double> best = new HashMap<>();
         Node startNode = new Node(start, 0, h(start, goal), null);

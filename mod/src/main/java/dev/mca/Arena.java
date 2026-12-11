@@ -1,11 +1,9 @@
 package dev.mca;
 
-import carpet.patches.EntityPlayerMPFake;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -14,7 +12,6 @@ import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
@@ -43,12 +40,12 @@ public final class Arena {
                 }
     }
 
-    public static JsonElement run(Bridge bridge, MinecraftServer server, EventLog mainEvents, JsonObject b) throws Exception {
+    public static JsonElement run(Bridge bridge, MinecraftServer server, JsonObject b) throws Exception {
         String source = Bridge.s(b, "source", "");
         String name = Bridge.s(b, "name", "arena_test");
         int maxTicks = (int) Math.min(Bridge.d(b, "max_seconds", 60), 300) * 20;
         String testName = McaMod.MAIN.length() > 11 ? "ArenaTest" : McaMod.MAIN + "_test";
-        Bot test = McaMod.bot(testName);
+        FakeBot test = McaMod.bot(testName);
         test.controlsTime = false;
         List<Entity> spawned = new ArrayList<>();
         boolean[] wasFrozen = new boolean[1];
@@ -58,9 +55,7 @@ public final class Arena {
             level.getChunk(X >> 4, Z >> 4);
             build(level);
             ServerPlayer p = test.player();
-            if (p == null) {
-                EntityPlayerMPFake.createFake(testName, server, new Vec3(X + 0.5, Y + 1, Z + 0.5), 0, 0, level.dimension(), GameType.SURVIVAL, false);
-            }
+            if (p == null) test.spawnAt(new Vec3(X + 0.5, Y + 1, Z + 0.5));
             return null;
         });
         // createFake finishes on a later tick
@@ -105,7 +100,7 @@ public final class Arena {
                     if (e != null) spawned.add(e);
                 }
             }
-            ServerPlayer main = McaMod.bot(McaMod.MAIN).player();
+            ServerPlayer main = server.getPlayerList().getPlayerByName(McaMod.MAIN);
             if (main != null) main.setInvulnerable(true);
             wasFrozen[0] = server.tickRateManager().isFrozen();
             server.tickRateManager().setFrozen(false);
@@ -154,14 +149,13 @@ public final class Arena {
             for (Entity e : spawned) if (e.isAlive()) e.discard();
             if (p != null) {
                 if (p.isDeadOrDying()) test.respawn();
-                ServerPlayer tp = test.player();
-                if (tp instanceof EntityPlayerMPFake f) f.kill(Component.literal("arena done"));
+                test.despawn();
             }
             McaMod.forget(testName);
-            ServerPlayer main = McaMod.bot(McaMod.MAIN).player();
+            ServerPlayer main = server.getPlayerList().getPlayerByName(McaMod.MAIN);
             if (main != null) main.setInvulnerable(false);
             server.tickRateManager().setFrozen(wasFrozen[0]);
-            McaMod.bot(McaMod.MAIN).applyTime();
+            if (McaMod.fakeBody()) McaMod.bot(McaMod.MAIN).applyTime();
             return r;
         });
     }
