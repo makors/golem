@@ -183,8 +183,11 @@ cmd_stop() {
 cmd_status() {
   printf 'server: %s\n' "$(systemctl --user is-active "$UNIT" || true)"
   printf 'client: %s %s\n' "$(systemctl --user is-active "$CLIENT_UNIT" || true)" "$(client_get /client 2 || true)"
-  printf 'claude: %s\n' "$(systemctl --user is-active "$PLAY_UNIT" 2>/dev/null || echo inactive)"
-  [[ -f "$RUN/goal" ]] && printf 'goal:   %s\n' "$(cat "$RUN/goal")"
+  if systemctl --user is-active -q "$PLAY_UNIT" 2>/dev/null; then
+    printf 'claude: playing: %s\n' "$(cat "$RUN/goal" 2>/dev/null)"
+  else
+    printf 'claude: not playing%s\n' "$([[ -f "$RUN/goal" ]] && echo " (last goal: $(cat "$RUN/goal"))")"
+  fi
   if python3 "$ROOT/agent/mca_agent/rcon.py" list >/dev/null 2>&1; then
     python3 "$ROOT/agent/mca_agent/rcon.py" list
   fi
@@ -232,6 +235,8 @@ cmd_report() {
     echo; printf 'deaths: %s   scripts run: %s   skills: %s\n' \
       "$(grep -c 'DIED' "$RUN/agent-logs/progress.log")" "$(grep -c 'started$' "$RUN/agent-logs/progress.log")" \
       "$(ls "$ROOT"/skills/*.lua 2>/dev/null | wc -l)"
+    local spent; spent=$(cat "$RUN"/sessions/*/play.log 2>/dev/null | grep -o 'cost \$[0-9.]*' | tr -d 'cost $' | awk '{s+=$1} END {if (NR) printf "%.2f", s}')
+    [[ -n $spent ]] && printf 'Claude Code cost of ./mca play runs so far: $%s (a run stopped with ./mca halt is not counted)\n' "$spent"
   fi
 }
 
@@ -239,8 +244,8 @@ cmd_reset() {
   local yes=0; for a in "$@"; do [[ $a == --yes ]] && yes=1; done
   [[ $yes == 1 ]] || die "this deletes the world. Run: ./mca reset --yes"
   cmd_stop || true
-  rm -rf "$SRV/world" "$SRV/bluemap/web/maps" "$SRV/agent-logs" "$RUN/agent-logs" "$RUN/frames"
-  echo "world deleted; ./mca start makes a new one"
+  rm -rf "$SRV/world" "$SRV/bluemap/web/maps" "$SRV/agent-logs" "$RUN/agent-logs" "$RUN/frames" "$RUN/goal"
+  echo "deleted the world, the map, the progress log and the saved frames. Kept: skills/, run/reports/, run/sessions/, timelapse videos. ./mca start makes a new world"
 }
 
 cmd_frame() { # save what the agent sees right now
@@ -251,7 +256,7 @@ cmd_frame() { # save what the agent sees right now
 
 cmd_timelapse() { # stitch the saved POV frames of one day into a video
   local day=${1:-$(date +%F)} out
-  [[ -d "$RUN/frames/$day" ]] || die "no frames for $day in $RUN/frames"
+  [[ -d "$RUN/frames/$day" ]] || die "no frames for $day yet: frames are saved every 15 s only while the world runs (while a script plays), so let Claude play first"
   out="$RUN/timelapse-$day.mp4"
   command -v ffmpeg >/dev/null || die "needs ffmpeg"
   ffmpeg -loglevel error -y -framerate "${MCA_TIMELAPSE_FPS:-12}" -pattern_type glob -i "$RUN/frames/$day/*.jpg" \

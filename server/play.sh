@@ -18,7 +18,10 @@ while (( $(date +%s) < DEADLINE )); do
   echo "=== run $run, $(date '+%F %T'), $left min left" >> play.log
   claude -p "$prompt" "${cont[@]}" --allowedTools "mcp__minecraft-agent" ${MCA_MODEL:+--model "$MCA_MODEL"} \
     --output-format stream-json --verbose >> "transcript.jsonl" 2>> play.log
-  echo "    exit $?" >> play.log
+  code=$?
+  # the cost Claude Code reports for this run (the last result line), so ./mca report can add it up
+  cost=$(grep '"type":"result"' transcript.jsonl 2>/dev/null | tail -1 | python3 -c 'import json,sys; print(json.loads(sys.stdin.read()).get("total_cost_usd", ""))' 2>/dev/null)
+  echo "    exit $code${cost:+, cost \$$cost}" >> play.log
   run=$((run + 1))
   sleep 5
 done

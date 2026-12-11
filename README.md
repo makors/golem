@@ -36,11 +36,11 @@ Its first unattended night in a fresh world, straight from the frames it saved:
 
 | | |
 | --- | --- |
-| Minecraft | A copy of Minecraft Java Edition that you own. The agent's body is the real game client, downloaded from Mojang by setup. It plays on an offline-mode server bound to localhost, so it never logs in with your Microsoft account and no credentials are stored anywhere |
-| Machine | Linux with systemd and about 6 free cores. Built and tested on NixOS; other distros should work but haven't been tried. No GPU needed: the agent's client renders in software at about 30 FPS. With Nix, setup fetches Java and Xvfb itself; without it, install JDK 21, JDK 25 and `Xvfb` |
+| Minecraft | A copy of Minecraft Java Edition that you own. Setup downloads the real game client from Mojang for the agent's body. Nothing checks your purchase: the agent plays offline on a server bound to localhost, so it never logs in with your Microsoft account and stores no credentials. Owning the game is on you, the same as for any offline launcher |
+| Machine | Linux with systemd and about 6 free cores. Built and tested on NixOS; other distros should work but haven't been tried. No GPU needed: the agent's client renders in software at 10 to 30 FPS, and the game still runs at full speed. With Nix, setup fetches Java and Xvfb itself; without it, install JDK 21, JDK 25 and `Xvfb` |
 | Claude | [Claude Code](https://claude.com/claude-code), logged in. That's the only account |
 | Tools | `git`, `curl`, [`uv`](https://docs.astral.sh/uv/), and `ffmpeg` for timelapses |
-| Room | About 6 GB of free RAM (server 2 GB, client 1.3 GB) and 2 GB of disk |
+| Room | About 6 GB of free RAM (server 2 to 4 GB, client 1.3 GB) and 2 GB of disk |
 
 ## Quick start
 
@@ -51,6 +51,8 @@ cd minecraft-agent
 ./mca start                   # server, then the client joins as "Claude" (about a minute)
 claude mcp add --scope user minecraft-agent -- "$PWD/mca" mcp
 ```
+
+If you added it before from another copy, `claude mcp remove --scope user minecraft-agent` first; `add` won't overwrite it.
 
 Then start `claude` and give it a goal:
 
@@ -77,8 +79,8 @@ ssh -L 8101:localhost:8101 you@the-box     # then open http://localhost:8101
 Or join the same world from your own Minecraft on that machine: **Multiplayer → Direct Connection → `localhost`**.
 
 ```bash
-./mca frame now.png            # one screenshot of what Claude sees
-./mca timelapse                # today's first-person frames as an mp4 (one every 15 s of play)
+./mca frame                    # one screenshot of what Claude sees, saved to run/frame.png
+./mca timelapse                # today's first-person frames as an mp4 (one every 15 s while the world runs)
 ```
 
 The world freezes while Claude thinks, so the picture may sit still for a bit. It moves again as soon as a script runs.
@@ -137,7 +139,7 @@ From a playtest, where a deliberately naive log script got stuck:
 ./mca halt                     # stop Claude; the server and client stay up and the world freezes
 ./mca play "get iron tools" 2  # new goal (stop the old one first with ./mca halt)
 ./mca stop                     # stop the server and the client
-./mca reset --yes              # delete the world (skills and reports stay)
+./mca reset --yes              # new world: deletes the world, map, progress log and frames; keeps skills, reports and sessions
 ./mca status
 ```
 
@@ -145,7 +147,7 @@ From a playtest, where a deliberately naive log script got stuck:
 
 Claude Code bills it like any other session on your login. The run above took 37 minutes, 139 turns and **$4.67** on Claude Opus 5.5, as reported by Claude Code. That's two in-game nights, or roughly $7.50 an hour of unattended play.
 
-The hours you pass to `./mca play` are the ceiling. Claude often stops earlier once the goal is done, the way this one did. `./mca halt` stops it any time.
+`./mca play` keeps Claude going until the hours you give it run out (when one session ends, it starts the next with "keep playing"), so the hours times about $7.50 is your budget. `./mca report` adds up what each finished session cost; a session you cut off with `./mca halt` isn't counted. `./mca halt` stops it any time.
 
 Everything else is free: the server, the client and the map all run on your machine.
 
@@ -162,6 +164,10 @@ Everything else is free: the server, the client and the map all run on your mach
 **Claude says the crosshair is on leaves.** That's the game: you can't mine a log through leaves, and neither can Claude. Its scripts clear leaves or pick another tree; if one keeps failing, you get a `stuck` report in the log and Claude takes over by hand.
 
 **Low FPS in `./mca status`.** 15 to 30 FPS in software rendering is normal and doesn't slow the game: the world still ticks 20 times a second. What matters is free CPU: the client uses about 3.5 cores and the server about 2.
+
+**Claude spends ages finding a tree.** The spawn decides a lot: one test world started in a desert and Claude swam 800 blocks for wood. If the first minutes look like that, `./mca halt`, `./mca reset --yes`, `./mca start` gives you a new world.
+
+**`./mca report` says there's no report.** Claude writes it before it stops. A session that hits Claude Code's turn limit or gets halted can end without one; the progress log in the same output still shows what happened.
 
 **Nothing is moving.** The world freezes whenever nobody drives the player, which is what you want while Claude thinks. `./mca status` shows `claude: active` while `./mca play` runs; if it says inactive, the session ended (see `./mca logs claude`).
 
