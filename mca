@@ -1,0 +1,182 @@
+#!/usr/bin/env bash
+# mca: minecraft-agent control script. Run `./mca help`.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+RUN="${MCA_RUN:-$ROOT/run}"
+SRV="$RUN/server"
+UNIT=minecraft-agent
+BRAIN_UNIT=minecraft-agent-brain
+# shellcheck source=server/versions.env
+source "$ROOT/server/versions.env"
+
+say() { printf '\033[1m%s\033[0m\n' "$*"; }
+die() { printf 'error: %s\n' "$*" >&2; exit 1; }
+
+java_bin() {
+  if [[ -x "$RUN/jdk/bin/java" ]]; then echo "$RUN/jdk/bin/java"; return; fi
+  if command -v java >/dev/null && java -version 2>&1 | grep -qE 'version "(2[1-9]|[3-9][0-9])'; then
+    command -v java; return
+  fi
+  if command -v nix >/dev/null; then
+    nix build nixpkgs#jdk21_headless --out-link "$RUN/jdk" >&2
+    echo "$RUN/jdk/bin/java"; return
+  fi
+  die "need Java 21+ (install a JDK 21, or nix)"
+}
+
+fetch() { # name url sha256 dest_dir
+  local name=$1 url=$2 sha=$3 dir=$4
+  if [[ -f "$dir/$name" ]] && echo "$sha  $dir/$name" | sha256sum -c --status; then return; fi
+  echo "  downloading $name"
+  curl -sfL -o "$dir/$name.part" "$url"
+  echo "$sha  $dir/$name.part" | sha256sum -c --status || die "checksum mismatch for $name"
+  mv "$dir/$name.part" "$dir/$name"
+}
+
+build_jdk() { # Fabric Loom needs JDK 25+ to build; the server itself runs on Java 21+
+  if [[ -x "$RUN/jdk25/bin/java" ]]; then echo "$RUN/jdk25"; return; fi
+  if command -v javac >/dev/null && java -version 2>&1 | grep -qE 'version "(2[5-9]|[3-9][0-9])'; then
+    dirname "$(dirname "$(readlink -f "$(command -v javac)")")"; return
+  fi
+  command -v nix >/dev/null || die "building the mod needs JDK 25+ (or nix)"
+  nix build nixpkgs#jdk25_headless --out-link "$RUN/jdk25" >&2
+  echo "$RUN/jdk25"
+}
+
+build_mod() {
+  say "Building the mod"
+  local jdk; jdk=$(build_jdk)
+  ( cd "$ROOT/mod" && JAVA_HOME="$(readlink -f "$jdk")" ./gradlew -q --no-daemon build )
+  cp "$ROOT"/mod/build/libs/minecraft-agent-mod.jar "$SRV/mods/"
+}
+
+cmd_setup() {
+  local accept=0
+  for a in "$@"; do [[ $a == --accept-eula ]] && accept=1; done
+  mkdir -p "$SRV/mods" "$RUN/sessions"
+  say "Java"; java_bin >/dev/null; "$(java_bin)" -version 2>&1 | head -1
+  say "Server files ($MC_VERSION, Fabric $FABRIC_LOADER)"
+  fetch fabric-server-launch.jar "$SERVER_JAR_URL" "$SERVER_JAR_SHA256" "$SRV"
+  for m in "${MODS[@]}"; do IFS='|' read -r n u s <<<"$m"; fetch "$n" "$u" "$s" "$SRV/mods"; done
+  if [[ ! -f "$RUN/rcon-password" ]]; then head -c 18 /dev/urandom | base64 | tr -d '/+=' > "$RUN/rcon-password"; chmod 600 "$RUN/rcon-password"; fi
+  if [[ ! -f "$SRV/server.properties" ]]; then
+    sed "s/@RCON_PASSWORD@/$(cat "$RUN/rcon-password")/" "$ROOT/server/server.properties" > "$SRV/server.properties"
+  fi
+  if [[ $accept == 1 ]]; then echo "eula=true" > "$SRV/eula.txt"; fi
+  [[ -f "$SRV/eula.txt" ]] && grep -q 'eula=true' "$SRV/eula.txt" \
+    || die "accept the Minecraft EULA (https://aka.ms/MinecraftEULA): ./mca setup --accept-eula"
+  build_mod
+  say "Agent (Python)"
+  ( cd "$ROOT/agent" && uv sync -q )
+  install_units
+  say "Setup done. Next: ./mca start"
+}
+
+install_units() {
+  local d="$HOME/.config/systemd/user"; mkdir -p "$d"
+  cat > "$d/$UNIT.service" <<EOF
+[Unit]
+Description=minecraft-agent: Minecraft server
+
+[Service]
+WorkingDirectory=$SRV
+ExecStart=$(java_bin) -Xms2G -Xmx${MCA_SERVER_RAM:-4G} -jar fabric-server-launch.jar nogui
+SuccessExitStatus=0 143
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=90
+
+[Install]
+WantedBy=default.target
+EOF
+  cat > "$d/$BRAIN_UNIT.service" <<EOF
+[Unit]
+Description=minecraft-agent: Claude agent loop
+After=$UNIT.service
+Requires=$UNIT.service
+
+[Service]
+WorkingDirectory=$ROOT/agent
+EnvironmentFile=-$RUN/agent.env
+ExecStart=$(command -v uv) run --quiet python -m mca_agent.loop
+Restart=on-failure
+RestartSec=30
+EOF
+  systemctl --user daemon-reload
+}
+
+wait_ready() {
+  for _ in $(seq 1 120); do
+    if python3 "$ROOT/agent/mca_agent/rcon.py" list >/dev/null 2>&1; then return 0; fi
+    sleep 1
+  done
+  die "server did not come up; see ./mca logs"
+}
+
+cmd_start() {
+  systemctl --user start "$UNIT"
+  echo "starting server..."; wait_ready
+  local bm="$SRV/config/bluemap/core.conf"
+  if [[ -f $bm ]] && grep -q 'accept-download: false' "$bm" && grep -q 'eula=true' "$SRV/eula.txt"; then
+    sed -i 's/accept-download: false/accept-download: true/' "$bm"   # BlueMap needs the client jar's textures
+    python3 "$ROOT/agent/mca_agent/rcon.py" bluemap reload >/dev/null || true
+  fi
+  say "Server is up on port 25565 ($MC_VERSION). Map: http://localhost:8100"
+}
+
+cmd_stop() {
+  systemctl --user stop "$BRAIN_UNIT" 2>/dev/null || true
+  systemctl --user stop "$UNIT"; echo "stopped"
+}
+
+cmd_status() {
+  printf 'server: %s\n' "$(systemctl --user is-active "$UNIT" || true)"
+  printf 'agent:  %s\n' "$(systemctl --user is-active "$BRAIN_UNIT" || true)"
+  [[ -f "$RUN/goal" ]] && printf 'goal:   %s\n' "$(cat "$RUN/goal")"
+  if python3 "$ROOT/agent/mca_agent/rcon.py" list >/dev/null 2>&1; then
+    python3 "$ROOT/agent/mca_agent/rcon.py" list
+  fi
+  local s; s=$(ls -1d "$RUN"/sessions/*/ 2>/dev/null | tail -1 || true)
+  [[ -n $s && -f $s/progress.log ]] && { echo "--- last progress ($s)"; tail -5 "$s/progress.log"; }
+  return 0
+}
+
+cmd_cmd() { python3 "$ROOT/agent/mca_agent/rcon.py" "$@"; }
+
+cmd_logs() {
+  case "${1:-server}" in
+    server) journalctl --user -u "$UNIT" -n 100 -f ;;
+    agent) journalctl --user -u "$BRAIN_UNIT" -n 100 -f ;;
+    *) die "logs server|agent" ;;
+  esac
+}
+
+cmd_reset() {
+  local yes=0; for a in "$@"; do [[ $a == --yes ]] && yes=1; done
+  [[ $yes == 1 ]] || die "this deletes the world. Run: ./mca reset --yes"
+  cmd_stop || true
+  rm -rf "$SRV/world" "$SRV/bluemap/web/maps" "$RUN/agent-state.json"
+  echo "world deleted; ./mca start makes a new one"
+}
+
+cmd_help() {
+  cat <<EOF
+./mca setup --accept-eula   download server, build the mod, install services
+./mca start | stop | status
+./mca run "<goal>"          start the agent with a goal (keeps running)
+./mca halt                  stop the agent, keep the server up
+./mca report                print the latest session report
+./mca cmd <command>         run a server command, e.g. ./mca cmd tick freeze
+./mca logs [server|agent]
+./mca reset --yes           delete the world
+EOF
+}
+
+sub=${1:-help}; shift || true
+case "$sub" in
+  setup|start|stop|status|cmd|logs|reset|help) "cmd_$sub" "$@" ;;
+  build) build_mod; echo "restart the server to load it: ./mca restart" ;;
+  restart) systemctl --user restart "$UNIT"; echo "restarting..."; wait_ready; echo "up" ;;
+  *) [[ -f "$ROOT/server/mca-$sub.sh" ]] && source "$ROOT/server/mca-$sub.sh" "$@" || { cmd_help; exit 1; } ;;
+esac

@@ -1,0 +1,6 @@
+run/
+mod/build/
+mod/.gradle/
+agent/.venv/
+__pycache__/
+*.pyc
