@@ -200,7 +200,7 @@ cmd_logs() {
     client) journalctl --user -u "$CLIENT_UNIT" -n 100 -f ;;
     progress) tail -n 50 -f "$RUN/agent-logs/progress.log" ;;
     claude) local s; s=$(ls -1d "$RUN"/sessions/*/ 2>/dev/null | tail -1); [[ -n $s ]] || die "no ./mca play session yet"
-            tail -n 20 -f "$s/play.log" ;;
+            tail -n 200 -f "$s/transcript.jsonl" | python3 -u "$ROOT/server/transcript.py" ;;
     *) die "logs server|client|progress|claude" ;;
   esac
 }
