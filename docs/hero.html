@@ -1,213 +1,162 @@
-<!DOCTYPE html>
-<!--
-  Source for docs/hero.png (1600x640). Original art; the island is generated below.
-  Render:
-    chromium --headless=new --hide-scrollbars --force-device-scale-factor=1 \
-      --window-size=1600,640 --screenshot=docs/hero.png file://$PWD/docs/hero.html
+<!doctype html>
+<!-- From the repository root, render at exactly 1920 x 720:
+chromium --headless=new --hide-scrollbars --force-device-scale-factor=1 --window-size=1920,720 --screenshot=docs/hero.png file://$PWD/docs/hero.html
 -->
-<html>
-<head>
 <meta charset="utf-8">
+<title>Golem — The valley</title>
 <style>
-  html, body { margin: 0; width: 1600px; height: 640px; overflow: hidden; background: #14171c; }
-  svg { display: block; }
-  .tag  { font-family: "Helvetica Neue", "Noto Sans", Arial, sans-serif; font-weight: 400; }
+  body { margin:0; background:#0b2129 }
+  main { position:relative; width:1920px; height:720px; overflow:hidden }
+  canvas { width:100%; image-rendering:pixelated }
+  img { position:absolute }
 </style>
-</head>
-<body>
-<svg id="hero" xmlns="http://www.w3.org/2000/svg" width="1600" height="640" viewBox="0 0 1600 640">
-  <defs>
-    <radialGradient id="glow" cx="1130" cy="330" r="560" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#263932" stop-opacity="0.95"/>
-      <stop offset="1" stop-color="#14171c" stop-opacity="0"/>
-    </radialGradient>
-    <radialGradient id="sunGlow">
-      <stop offset="0" stop-color="#98efbb" stop-opacity="0.35"/>
-      <stop offset="1" stop-color="#98efbb" stop-opacity="0"/>
-    </radialGradient>
-    <radialGradient id="lampGlow">
-      <stop offset="0" stop-color="#98efbb" stop-opacity="0.45"/>
-      <stop offset="1" stop-color="#98efbb" stop-opacity="0"/>
-    </radialGradient>
-    <filter id="grain" x="0" y="0" width="100%" height="100%">
-      <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="7" result="n"/>
-      <feColorMatrix type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.05 0"/>
-    </filter>
-  </defs>
-
-  <rect width="1600" height="640" fill="#14171c"/>
-  <rect width="1600" height="640" fill="url(#glow)"/>
-
-  <g id="sky"></g>
-  <g id="island"></g>
-
-  <image href="logo.svg" x="106" y="202" width="160" height="160"/>
-  <image href="../assets/golem/wordmark.svg" x="298" y="222" width="472" height="136"/>
-  <text class="tag" x="116" y="435" font-size="42" fill="#b7d9c4">Give your agent a body.</text>
-
-  <rect width="1600" height="640" filter="url(#grain)"/>
-</svg>
-
+<main>
+  <canvas width="640" height="240"></canvas>
+  <img src="logo.svg" alt="" style="left:598px;top:116px;width:166px">
+  <img src="../assets/golem/wordmark.svg" alt="Golem" style="left:795px;top:128px;width:526px">
+</main>
 <script>
-const NS = "http://www.w3.org/2000/svg";
-const ACC = "#98efbb";
-const el = (tag, attrs, parent) => {
-  const e = document.createElementNS(NS, tag);
-  for (const k in attrs) e.setAttribute(k, attrs[k]);
-  if (parent) parent.appendChild(e);
-  return e;
-};
-
-/* ---------- isometric projection ---------- */
-const S = 24;                         // cube edge in px
-const HW = S * Math.cos(Math.PI / 6); // half tile width
-const HH = S / 2;                     // half tile height
-const OX = 1150, OY = 236;            // screen origin of grid (0,0,0)
-const iso = (x, y, z) => [OX + (x - y) * HW, OY + (x + y) * HH - z * S];
-const pts = a => a.map(p => p[0].toFixed(1) + "," + p[1].toFixed(1)).join(" ");
-
-const cubes = [];   // {x,y,z,c:[top,left,right], deco}
-const put = (x, y, z, c, deco) => cubes.push({ x, y, z, c, deco });
-
-/* ---------- palette (stone and fern) ---------- */
-const GRASS = ["#a5bdaa", "#6d887d", "#4d675f"];
-const PATH  = ["#808087", "#6d887d", "#4d675f"];
-const SOIL  = ["#4f4f55", "#4f4f55", "#3b3b40"];
-const STONE = (d) => {               // fades into the background the deeper it goes
-  const t = Math.min(1, d / 8);
-  const g = (v) => { const n = Math.round(v + (0x1b - v) * t); return "#" + n.toString(16).padStart(2, "0").repeat(3); };
-  return [g(0x44), g(0x40), g(0x30)];
-};
-const WALL  = ["#f1f4eb", "#d5dfd6", "#92a69d"];
-const ROOF  = ["#6c6c73", "#55555b", "#3f3f44"];
-const TRUNK = ["#5a5a60", "#4a4a50", "#36363b"];
-const LEAF  = ["#82bc99", "#508367", "#315947"];
-
-/* ---------- terrain: a small floating island (hand-authored heightmap) ---------- */
-const MAP = [
-  "....111.....",
-  "..1111111...",
-  ".111111111..",
-  ".1111111111.",
-  "11111111111.",
-  "111111111111",
-  "111111111111",
-  ".11111111111",
-  ".1111111111.",
-  "..11111111..",
-  "...111111...",
-  ".....11.....",
-];
-const hash = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
-const H = {};
-const N = MAP.length;
-const inside = (x, y) => y >= 0 && y < N && x >= 0 && x < N && MAP[y][x] !== ".";
-MAP.forEach((row, y) => [...row].forEach((ch, x) => { if (ch !== ".") H[x + "," + y] = +ch; }));
-const h = (x, y) => H[x + "," + y];
-const edgeDist = (x, y) => {          // distance to the island's edge, for the hanging underside
-  for (let d = 1; d < N; d++)
-    for (let i = -d; i <= d; i++) for (let j = -d; j <= d; j++)
-      if (Math.abs(i) + Math.abs(j) <= d && !inside(x + i, y + j)) return d;
-  return N;
-};
-const PATHS = new Set(["5,8", "5,9", "6,9", "6,10"]);
-for (const k in H) {
-  const [x, y] = k.split(",").map(Number), top = H[k];
-  const depth = Math.round(edgeDist(x, y) * 1.0 + hash(x, y) * 1.2) - 1;
-  for (let z = -depth; z <= top; z++) {
-    if (z === top) put(x, y, z, PATHS.has(k) ? PATH : GRASS);
-    else if (z === top - 1) put(x, y, z, SOIL);
-    else put(x, y, z, STONE(-z + 1));
+const c = document.querySelector('canvas').getContext('2d')
+let seed = 423
+function rand(n) {
+  seed = (Math.imul(1664525,seed)+1013904223) >>> 0
+  return Math.floor(n*seed/4294967296)
+}
+function box(x,y,w,h,color) {
+  c.fillStyle=color
+  c.fillRect(Math.floor(x),Math.floor(y),Math.floor(w),Math.floor(h))
+}
+function gradient(y,h,colors) {
+  const g=c.createLinearGradient(0,y,0,y+h)
+  colors.forEach((v,i)=>g.addColorStop(i/(colors.length-1),v))
+  box(0,y,640,h,g)
+}
+function glow(x,y,r,color) {
+  const g=c.createRadialGradient(x,y,0,x,y,r)
+  g.addColorStop(0,color)
+  g.addColorStop(1,'transparent')
+  box(x-r,y-r,2*r,2*r,g)
+}
+gradient(0,163,['#081c27','#123845','#22626b','#77bdad','#ffde91'])
+glow(356,157,104,'#ffe19bc9')
+for(let i=0;i<148;i++){
+  const x=rand(640),y=rand(91)
+  if(x>184 && x<456 && y>25) continue
+  box(x,y,1,1,'#cbfffaaa')
+  if(i%17===0){
+    box(x-1,y,3,1,'#cbfffa90')
+    box(x,y-2,1,5,'#cbfffa90')
   }
 }
-
-/* ---------- hut (3x3, two tall, stepped roof) ---------- */
-const hx = 4, hy = 5, hb = 2;
-for (let x = hx; x < hx + 3; x++) for (let y = hy; y < hy + 3; y++) {
-  for (let z = hb; z < hb + 2; z++) {
-    let deco = null;
-    if (x === hx + 1 && y === hy + 2 && z === hb) deco = "door";       // +y face
-    if (x === hx + 2 && y === hy + 1 && z === hb + 1) deco = "window"; // +x face
-    put(x, y, z, WALL, deco);
+// Long stepped clouds catching the first sunlight
+for(const [x,y,w] of [[10,58,91],[100,88,80],[167,106,84],[253,114,58],[399,102,71],[518,62,112],[469,80,48]]){
+  for(let i=0;i<16;i++){
+    const u=rand(w),h=rand(5)+1
+    box(x+u,y-h-rand(3),rand(31)+6,h,'#94dbc621')
   }
-  put(x, y, hb + 2, ROOF);
+  box(x+12,y,w*.78,1,'#ffdf9e77')
 }
-put(hx + 1, hy + 1, hb + 3, ROOF);
+box(345,132,22,22,'#fff6c5')
+glow(356,144,42,'#ffec9966')
 
-/* ---------- tree ---------- */
-const tx = 9, ty = 4, tb = h(tx, ty) + 1;
-for (let z = tb; z < tb + 4; z++) put(tx, ty, z, TRUNK);
-for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
-  if (dx || dy) put(tx + dx, ty + dy, tb + 3, LEAF);
-  put(tx + dx, ty + dy, tb + 4, LEAF);
-  if (Math.abs(dx) + Math.abs(dy) < 2) put(tx + dx, ty + dy, tb + 5, LEAF);
-}
-
-/* ---------- draw ---------- */
-const g = document.getElementById("island");
-
-// light spilling from the window
-const winXY = iso(hx + 3, hy + 1.5, hb + 1.5);
-el("circle", { cx: winXY[0], cy: winXY[1], r: 80, fill: "url(#lampGlow)" }, g);
-const cropSet = new Set();
-const sorted = cubes.slice().sort((a, b) => (a.x + a.y + a.z) - (b.x + b.y + b.z) || a.z - b.z || a.x - b.x);
-for (const q of sorted) {
-  const { x, y, z, c } = q;
-  const n = iso(x, y, z + 1), e = iso(x + 1, y, z + 1), s = iso(x + 1, y + 1, z + 1), w = iso(x, y + 1, z + 1);
-  const sB = iso(x + 1, y + 1, z), eB = iso(x + 1, y, z), wB = iso(x, y + 1, z);
-  const st = (f) => ({ fill: f, stroke: f, "stroke-width": 0.6, "stroke-linejoin": "round" });
-  el("polygon", { points: pts([n, e, s, w]), ...st(c[0]) }, g);
-  el("polygon", { points: pts([w, s, sB, wB]), ...st(c[1]) }, g);
-  el("polygon", { points: pts([s, e, eB, sB]), ...st(c[2]) }, g);
-
-  // crops: tilled top with little vertical stalks
-  if (cropSet.has(x + "," + y) && z === h(x, y)) {
-    el("polygon", { points: pts([n, e, s, w]), fill: "#6e6e75" }, g);
-    for (const [u, v] of [[0.3, 0.3], [0.7, 0.3], [0.3, 0.7], [0.7, 0.7]]) {
-      const b = iso(x + u, y + v, z + 1);
-      el("line", { x1: b[0], y1: b[1], x2: b[0], y2: b[1] - 7, stroke: "#b9b9bf", "stroke-width": 2, "stroke-linecap": "round" }, g);
-    }
+function pine(x,y,h,dark,light=dark) {
+  box(x-1,y-h,Math.max(1,h/21),h,dark)
+  for(let j=2;j<h*.87;j+=Math.max(2,Math.floor(h/13))){
+    const w=Math.ceil((j*.22+1)*(.66+rand(40)/100))
+    box(x-w,y-h+j,2*w,Math.ceil(h/16),dark)
+    box(x-w,y-h+j,Math.ceil(w*.45),Math.ceil(h/20),light)
+    if(w>3) box(x-w-2,y-h+j+2,2*w+4,2,dark)
   }
-  // face decorations, in face-local (u along face, v down from top)
-  const onLeft = (u0, u1, v0, v1) => {     // face from w(u=0) to s(u=1)
-    const P = (u, v) => iso(x + u, y + 1, z + 1 - v);
-    return pts([P(u0, v0), P(u1, v0), P(u1, v1), P(u0, v1)]);
-  };
-  const onRight = (u0, u1, v0, v1) => {    // face from s(u=0) to e(u=1)
-    const P = (u, v) => iso(x + 1, y + 1 - u, z + 1 - v);
-    return pts([P(u0, v0), P(u1, v0), P(u1, v1), P(u0, v1)]);
-  };
-  if (q.deco === "door")   el("polygon", { points: onLeft(0.25, 0.75, 0.15, 1.0), fill: "#2e2e33" }, g);
-  if (q.deco === "window") el("polygon", { points: onRight(0.2, 0.8, 0.25, 0.75), fill: ACC }, g);
 }
-
-/* ---------- sky: the sun's arc, marking time passing ---------- */
-const sky = document.getElementById("sky");
-const AX = 1150, AY = 420, AR = 350;                // arc centre and radius
-const at = (t) => {                                  // t in [0,1], left horizon -> right horizon
-  const a = Math.PI * (1 - t);
-  return [AX + AR * Math.cos(a), AY - AR * 0.92 * Math.sin(a)];
-};
-// dotted arc
-let d = "";
-for (let i = 0; i <= 120; i++) { const p = at(i / 120); d += (i ? "L" : "M") + p[0].toFixed(1) + " " + p[1].toFixed(1); }
-el("path", { d, fill: "none", stroke: "#3a3a3f", "stroke-width": 2, "stroke-dasharray": "2 9", "stroke-linecap": "round" }, sky);
-// ghost suns: where it has been
-const ghosts = [0.08, 0.2, 0.32, 0.44];
-ghosts.forEach((t, i) => {
-  const p = at(t);
-  el("circle", { cx: p[0], cy: p[1], r: 6 + i, fill: ACC, "fill-opacity": 0.14 + i * 0.12 }, sky);
-});
-// current sun
-const sp = at(0.57);
-el("circle", { cx: sp[0], cy: sp[1], r: 70, fill: "url(#sunGlow)" }, sky);
-el("circle", { cx: sp[0], cy: sp[1], r: 17, fill: ACC }, sky);
-// moon waiting on the far side
-const mp = at(0.92);
-const mask = el("mask", { id: "moonMask" }, sky);
-el("rect", { x: mp[0] - 20, y: mp[1] - 20, width: 40, height: 40, fill: "#fff" }, mask);
-el("circle", { cx: mp[0] + 5, cy: mp[1] - 4, r: 10, fill: "#000" }, mask);
-el("circle", { cx: mp[0], cy: mp[1], r: 11, fill: "#8c8c93", mask: "url(#moonMask)" }, sky);
+// Interpolate a skyline on a block grid, then add strata and trees.
+function ridge(points,step,base,lit,shade,trees=0,snow=0){
+  let k=1
+  for(let x=0;x<640;x+=step){
+    while(x>points[k][0]) k++
+    const [a,b]=points[k-1], [u,v]=points[k]
+    const y=Math.round((b+(v-b)*(x-a)/(u-a))/step)*step+step*(rand(3)-1)
+    box(x,y,step,240-y,base)
+    const sunny=(v>b)===(x<356)
+    if(sunny || rand(4)===0) box(x,y,step,rand(22)+4,sunny?lit:shade)
+    for(let m=0;m<4;m++) box(x,y+rand(34),step,rand(6)+1,shade)
+    if(snow && y<112+rand(13)) box(x,y,step,rand(9)+2,sunny?'#fce2ad':'#9dcfc1')
+    if(trees && rand(3)) pine(x,y+4,6+rand(trees),base,lit)
+  }
+}
+ridge([[0,95],[84,117],[153,84],[218,136],[255,117],[316,150],[382,160],[444,110],[473,124],[526,80],[640,114]],3,'#579590','#88b8a1','#518c893d',0,1)
+ridge([[0,64],[47,108],[88,82],[167,143],[210,127],[301,166],[358,174],[416,147],[491,132],[544,106],[640,88]],4,'#306d70','#478884','#21566244',10)
+ridge([[0,105],[103,130],[140,154],[232,166],[313,187],[381,186],[473,157],[548,141],[640,98]],3,'#174854','#235e60','#0c374646',17)
+// Mirror the valley in broken horizontal strips.
+const reflection=c.getImageData(0,0,640,184)
+for(let y=184;y<240;y++){
+  const source=183-Math.floor((y-184)*1.6)+rand(3)
+  c.putImageData(reflection,rand(5)-2,y-source,0,source,640,1)
+}
+gradient(184,56,['#72c5b33b','#102e45cc'])
+for(let i=0;i<260;i++){
+  const y=184+rand(56)
+  box(rand(640),y,rand(21)+2,1,'#92ded637')
+  if(i%4===0) box(351+rand(36)-18,y,rand(18)+2,1,'#ffe29d99')
+}
+function bank(x,y,w){
+  box(x,y,w,240-y,'#091e29')
+  for(let j=0;j<240-y;j+=9){
+    const face=(x*13+j*17)%37
+    if(face<18) box(x,y+j,w,9,face<7?'#0b2431':'#0d2935')
+    if(face<8) box(x,y+j,2,8,'#153641')
+  }
+  for(let i=0;i<w;i+=6){
+    box(x+i,y,Math.min(6,w-i),rand(16)+2,'#103140')
+    box(x+i,y,Math.min(6,w-i),rand(4)+1,'#327262')
+  }
+}
+for(let i=0;i<28;i++){
+  const y=122+Math.floor(i/3)*9
+  bank(i*9,y,9)
+  pine(i*9,y+4,Math.floor((30-i)*(.8+rand(23)/10)),'#0c2c37','#16454a')
+}
+for(let i=0;i<26;i++){
+  const y=176-Math.floor(i/4)*9
+  bank(406+i*9,y,9)
+  if(i>9) pine(406+i*9,y+4,rand(50)+21,'#092532','#153f43')
+}
+for(const [x,y,h] of [[13,198,183],[61,223,147],[95,241,109],[176,250,66],[632,210,206],[590,224,154],[551,241,102]]){
+  pine(x,y,h,'#061922','#0b2931')
+}
+// Preserve the lake under the ledge.
+const lake=c.getImageData(388,196,9,44)
+bank(397,176,9)
+bank(388,176,9)
+box(379,176,9,10,'#103140')
+box(379,176,9,2,'#327262')
+c.putImageData(lake,388,196)
+// Explorer with a lantern, facing the valley
+const ink='#071a25',rim='#fabc69'
+box(451,160,6,16,ink)
+box(461,160,6,16,ink)
+box(451,145,16,20,ink)
+box(466,148,6,14,'#492e2a')
+box(467,151,5,2,'#925039')
+box(448,130,18,16,ink)
+box(448,130,18,1,rim)
+box(448,131,2,12,rim)
+box(449,138,8,5,'#b47449')
+box(450,138,2,2,'#fffbc7')
+box(449,145,19,4,'#f36b37')
+box(466,143,11,4,'#dc4628')
+box(476,140,11,4,'#f36b37')
+box(486,142,6,3,'#fc9650')
+box(439,150,15,6,ink)
+box(439,150,12,1,rim)
+box(438,154,1,6,ink)
+box(435,157,7,9,ink)
+box(436,159,5,5,'#ffac32')
+box(437,159,3,4,'#fffac2')
+glow(438,161,20,'#ffad346e')
+for(let i=0;i<50;i++){
+  const x=rand(640),y=143+rand(97)
+  if(x>219 && x<405) continue
+  glow(x,y,5,'#ffbf4733')
+  box(x,y,1+rand(2),1,'#ffdb83')
+}
 </script>
-</body>
-</html>

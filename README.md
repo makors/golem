@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/hero.png" alt="Golem — Give your agent a body." width="100%">
+  <img src="docs/hero.png" alt="Golem — A player holding a lantern above a forested valley." width="100%">
 </p>
 
 <p align="center">
