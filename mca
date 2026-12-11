@@ -195,6 +195,7 @@ wait_ready() {
 }
 
 cmd_start() {
+  [[ -f "$RUN/skins/$BOT_NAME.png" ]] || cmd_skin claude >/dev/null
   systemctl --user start "$UNIT"
   echo "starting server..."; wait_ready
   local bm="$SRV/config/bluemap/core.conf"
@@ -240,6 +241,7 @@ MCA_LOG_DIR=$d/agent-logs
 MCA_FRAMES_DIR=$d/frames
 MCA_MC_DIR=$d/game
 EOF
+      [[ -n ${MCA_SERVER:-} ]] && echo "MCA_SERVER=$MCA_SERVER" >> "$d/env"
       install_units
       say "Added $name: live view http://127.0.0.1:$((8110 + n))/, MCP server ./mca --body $name mcp"
       systemctl --user is-active -q "$UNIT" && "$ROOT/mca" --body "$name" start-client
@@ -317,6 +319,18 @@ cmd_logs() {
   esac
 }
 
+# The skin other bodies draw this player with: an agent's (claude, codex, opencode, devin) or any 64x64 skin PNG.
+cmd_skin() {
+  local what=${1:-}; mkdir -p "$RUN/skins"
+  case "$what" in
+    "") ls "$RUN/skins" 2>/dev/null | sed 's/\.png$//' | while read -r n; do echo "$n has a skin"; done; return ;;
+    none) rm -f "$RUN/skins/$BOT_NAME.png"; echo "$BOT_NAME: default skin" ;;
+    *.png) [[ -f $what ]] || die "no such file: $what"; cp "$what" "$RUN/skins/$BOT_NAME.png"; echo "$BOT_NAME wears $what" ;;
+    *) [[ -f "$ROOT/server/skins/$what.png" ]] || die "skins: claude, codex, opencode, devin, none, or a .png file"
+       cp "$ROOT/server/skins/$what.png" "$RUN/skins/$BOT_NAME.png"; echo "$BOT_NAME wears the $what skin" ;;
+  esac
+}
+
 cmd_play() {
   local agent=${MCA_AGENT:-claude}
   if [[ ${1:-} == --agent ]]; then agent=${2:?--agent needs claude, codex, opencode or devin}; shift 2; fi
@@ -330,6 +344,7 @@ cmd_play() {
   echo "$goal" > "$GOALF"
   systemctl --user reset-failed "$PLAY_UNIT" 2>/dev/null || true
   echo "$agent" > "$dir/agent"
+  cmd_skin "$agent" >/dev/null
   systemd-run --user --quiet --unit="$PLAY_UNIT" --setenv=PATH="$PATH" --setenv=HOME="$HOME" \
     --setenv=MCA_AGENT="$agent" --setenv=MCA_MCP_NAME="$MCP_NAME" --setenv=MCA_BOT_NAME="$BOT_NAME" \
     ${MCA_MODEL:+--setenv=MCA_MODEL="$MCA_MODEL"} "$ROOT/server/play.sh" "$goal" "$hours" "$dir"
@@ -389,6 +404,7 @@ cmd_help() {
 ./mca connect <agent>       give claude, codex, opencode or devin the MCP tools for this body
 ./mca body add <Name>       another body (client) in the same world; list | remove <Name>
 ./mca --body <Name> <cmd>   any command for that body: connect, play, halt, status, frame, report, logs
+./mca skin <agent|file.png> the skin everyone sees on this body (play sets the agent's own)
 ./mca report                print the latest session report
 ./mca mcp                   the stdio MCP server (agents run this; see README)
 ./mca cmd <command>         run a server command, e.g. ./mca cmd tick freeze
@@ -401,7 +417,7 @@ EOF
 
 sub=${1:-help}; shift || true
 case "$sub" in
-  setup|start|stop|status|cmd|logs|reset|help|play|halt|report|frame|timelapse) "cmd_$sub" "$@" ;;
+  setup|start|stop|status|cmd|logs|reset|help|play|halt|report|frame|timelapse|skin) "cmd_$sub" "$@" ;;
   mcp) export MCA_CLIENT_BRIDGE="http://127.0.0.1:$CLIENT_PORT" MCA_REPORTS="$REPORTS"   # stdio MCP server for any agent
        exec uv run --quiet --directory "$ROOT/agent" mca-mcp ;;
   body|connect) "cmd_$sub" "$@" ;;
