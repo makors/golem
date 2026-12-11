@@ -43,20 +43,35 @@ public class McaMod implements ModInitializer {
 
     static void forget(String name) { BOTS.remove(name); }
 
+    /** Agents connected to this server, and whether each wants the world running. */
+    static final Map<java.util.UUID, Boolean> WANTS_RUN = new java.util.concurrent.ConcurrentHashMap<>();
+
+    static void applySharedTime(MinecraftServer s) {
+        boolean anyRunning = WANTS_RUN.containsValue(true);
+        var trm = s.tickRateManager();
+        if (trm.isFrozen() == anyRunning) trm.setFrozen(!anyRunning);
+    }
+
     @Override
     public void onInitialize() {
         PayloadTypeRegistry.playC2S().register(TimePayload.TYPE, TimePayload.CODEC);
         if (FabricLoader.getInstance().getEnvironmentType() != EnvType.SERVER) return; // the client mod has its own entrypoint
 
+        // Time is shared by every agent in the world (any player running the client mod sends these).
+        // Each agent says whether it wants the world running (a script plays, or realtime control) or frozen
+        // (it is thinking). The world is frozen only while every connected agent wants it frozen.
         ServerPlayNetworking.registerGlobalReceiver(TimePayload.TYPE, (payload, ctx) -> {
-            if (!ctx.player().getGameProfile().name().equals(MAIN)) return;
             var trm = ctx.server().tickRateManager();
+            java.util.UUID id = ctx.player().getUUID();
             switch (payload.action()) {
-                case TimePayload.FREEZE -> trm.setFrozen(true);
-                case TimePayload.UNFREEZE -> trm.setFrozen(false);
+                case TimePayload.FREEZE -> { WANTS_RUN.put(id, false); applySharedTime(ctx.server()); }
+                case TimePayload.UNFREEZE -> { WANTS_RUN.put(id, true); applySharedTime(ctx.server()); }
                 case TimePayload.STEP -> trm.stepGameIfPaused(Math.max(1, Math.min(payload.ticks(), 1200)));
                 default -> {}
             }
+        });
+        net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.DISCONNECT.register((h, s) -> {
+            if (WANTS_RUN.remove(h.player.getUUID()) != null) applySharedTime(s);
         });
 
         ServerLifecycleEvents.SERVER_STARTED.register(s -> {

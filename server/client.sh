@@ -37,5 +37,7 @@ export MCA_SERVER="${MCA_SERVER:-127.0.0.1:25565}"
 export MCA_LOG_DIR="${MCA_LOG_DIR:-$RUN/agent-logs}"
 export MCA_FRAMES_DIR="${MCA_FRAMES_DIR:-$RUN/frames}"
 export MCA_CLIENT_PORT="${MCA_CLIENT_PORT:-25581}"
-uvx --quiet "portablemc==$PORTABLEMC_VERSION" --main-dir "$CLIENT" start "fabric:$MC_VERSION:$FABRIC_LOADER" \
+export MCA_VIEW_ADDR="${MCA_VIEW_ADDR:-127.0.0.1:8101}"
+# an extra body runs the same install from its own game dir (options, mods, logs): MCA_MC_DIR
+uvx --quiet "portablemc==$PORTABLEMC_VERSION" --main-dir "$CLIENT" ${MCA_MC_DIR:+--mc-dir "$MCA_MC_DIR"} start "fabric:$MC_VERSION:$FABRIC_LOADER" \
   -u "$NAME" --resolution "$RES" --jvm-arg="-Xmx${MCA_CLIENT_RAM:-3G}"

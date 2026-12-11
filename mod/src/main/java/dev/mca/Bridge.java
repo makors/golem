@@ -222,6 +222,7 @@ public final class Bridge {
                 case "container_take": return bot.containerTake(s(b, "item", "*"), i(b, "count", 64), i(b, "slot", -1));
                 case "close_container": return bot.closeContainer();
                 case "chat": budget[0] = 1; return bot.chat(s(b, "message", ""));
+                case "whisper": budget[0] = 1; return bot.whisper(s(b, "to", ""), s(b, "message", ""));
                 case "look_at": budget[0] = 1; bot.lookAt(d(b, "x", 0), d(b, "y", 0), d(b, "z", 0)); return new JsonObject();
                 case "look": budget[0] = 1; bot.look((float) d(b, "yaw", 0), (float) d(b, "pitch", 0)); return new JsonObject();
                 case "move": {

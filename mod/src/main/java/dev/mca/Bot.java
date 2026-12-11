@@ -152,6 +152,8 @@ public abstract class Bot {
     }
 
     /** Freeze/unfreeze the world to match who is in control. */
+    protected boolean timeShared() { return false; }
+
     public void applyTime() {
         if (!controlsTime) return;
         boolean freeze = switch (owner) {
@@ -159,7 +161,9 @@ public abstract class Bot {
             case MANUAL -> manualTimeMode.equals("frozen_step");
             case NONE -> autoFreeze;
         };
-        if (worldFrozen() != freeze) setWorldFrozen(freeze);
+        // With several agents the world's clock is shared: tell the server what we want even if the world
+        // is already in that state (someone else may be holding it there), and let it decide.
+        if (timeShared() || worldFrozen() != freeze) setWorldFrozen(freeze);
     }
 
     public void startScript(String name, String source, int budget) {
@@ -329,6 +333,16 @@ public abstract class Bot {
         return "fail (cannot do that now)";
     }
 
+    /** A chat message from another player (or agent) arrived. Goes to the event log and to the running script's onChat. */
+    public void onChat(String from, String text, boolean direct) {
+        JsonObject e = new JsonObject();
+        e.addProperty("from", from);
+        e.addProperty("text", text);
+        if (direct) e.addProperty("direct", true);
+        events.emit("chat", e);
+        if (script != null) script.queueChat(from, text, direct);
+    }
+
     public void onHurt(float amount, String source, Entity attacker) {
         JsonObject h = new JsonObject();
         h.addProperty("amount", amount);
@@ -438,9 +452,25 @@ public abstract class Bot {
         return o;
     }
 
+    /** A private message to one player (/msg), the one command agents may use. */
+    public JsonObject whisper(String to, String msg) {
+        requirePlayer();
+        if (!to.matches("[A-Za-z0-9_]{1,16}")) throw new ActionError("not a player name: " + to);
+        if (ticks - lastChatTick < 20 && !worldFrozen()) throw new ActionError("chat is limited to once per second");
+        lastChatTick = ticks;
+        String m = msg.length() > 200 ? msg.substring(0, 200) : msg;
+        sendCommand("msg " + to + " " + m.replace('\n', ' '));
+        JsonObject o = new JsonObject();
+        o.addProperty("to", to);
+        o.addProperty("said", m);
+        return o;
+    }
+
+    protected void sendCommand(String command) { throw new ActionError("whisper is not supported by this body"); }
+
     public JsonObject chat(String msg) {
         requirePlayer();
-        if (ticks - lastChatTick < 20) throw new ActionError("chat is limited to once per second");
+        if (ticks - lastChatTick < 20 && !worldFrozen()) throw new ActionError("chat is limited to once per second");
         lastChatTick = ticks;
         String m = msg.length() > 200 ? msg.substring(0, 200) : msg;
         while (m.startsWith("/")) m = m.substring(1);

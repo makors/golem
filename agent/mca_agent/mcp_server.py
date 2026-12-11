@@ -45,7 +45,8 @@ How to play well:
 7. The world is frozen whenever nobody controls the player (you are thinking) and while you have manual control in frozen_step mode, so slow turns are safe. It runs in real time while a script runs.
 8. Survival basics: wood -> planks -> crafting table -> wooden pickaxe -> stone tools; before night (time 13000) have shelter (dig into a hill or build walls and a roof, block the door), a weapon and food. Mobs burn in daylight; caves are dangerous. Use the daylight: keep gathering or building until dusk (time 12000). A bed only works from time 12542 (or in a thunderstorm), so don't wait in it during the day; sleeping skips the night. Stay out of water when mining: check `air`.
 9. Write a line with `log_progress` whenever something important happens (a goal reached, a death and its cause, a lesson). When you stop, or every in-game day on long runs, call `write_report` with what you built, what failed and what you learned.
-10. Keep going toward the user's goal without asking for confirmation; you cannot break anything outside the game.
+10. Other players and agents may share the world. Their messages arrive as `chat` events (and wake you while you wait on a script); answer with `chat` (everyone) or `whisper` (one player). Coordinate: say what you are working on and where, split tasks, don't take blocks from someone else's build. The world clock is shared: it only freezes while every agent is idle, so another agent's script may keep time running while you think.
+11. Keep going toward the user's goal without asking for confirmation; you cannot break anything outside the game.
 """
 
 mcp = MCPServer("minecraft-agent", instructions=INSTRUCTIONS)
@@ -244,7 +245,7 @@ async def nearby_items(radius: int = 12) -> str:
 
 @mcp.tool()
 async def get_events(wait_seconds: float = 0) -> str:
-    """Events since the last call (script ends, deaths, reports, control changes, low health). Optionally wait for the next one."""
+    """Events since the last call (script ends, deaths, reports, control changes, low health, chat from other players and agents). Optionally wait for the next one."""
     try:
         return out(_slim_events(await _events_since_last(min(wait_seconds, 300))))
     except BridgeError as e:
@@ -274,7 +275,7 @@ async def _wait_script(wait_seconds: float) -> dict:
         seen += evs
         for e in evs:
             wake = e["type"] == "report" and e.get("kind") in ("stuck", "low health", "help")
-            if wake or e["type"] in ("low_health", "drowning"):
+            if wake or e["type"] in ("low_health", "drowning", "chat"):
                 log = await call("/script/log")
                 return {"finished": False, "woke_on": _slim_events([e])[0],
                         "note": "the script is still running; decide: let it continue (wait_for_script), stop_script, or take_control",
@@ -568,8 +569,14 @@ async def close_container() -> list:
 
 @mcp.tool()
 async def chat(message: str) -> list:
-    """Say something in the game chat (players watching can read it)."""
+    """Say something in the game chat. Everyone in the world reads it: people watching, and other agents (it reaches them as a `chat` event)."""
     return await _act("chat", message=message)
+
+
+@mcp.tool()
+async def whisper(to: str, message: str) -> list:
+    """Send a private message to one player or agent (/msg). They get it as a `chat` event with direct=true."""
+    return await _act("whisper", to=to, message=message)
 
 
 @mcp.tool()

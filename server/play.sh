@@ -1,26 +1,48 @@
 #!/usr/bin/env bash
-# Runs Claude Code headless against the minecraft-agent MCP server until the deadline.
-# Started by `./mca play`; output goes to run/sessions/<id>/ .
+# Runs an agent CLI headless against the minecraft-agent MCP server until the deadline.
+# Started by `./mca play`; output goes to run/sessions/<id>/ (or run/bodies/<Name>/sessions/<id>/).
+# MCA_AGENT: claude (default), codex, opencode or devin. MCA_MCP_NAME: the MCP server name the agent knows.
 set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 GOAL=$1; HOURS=$2; DIR=$3
+AGENT=${MCA_AGENT:-claude}; MCP=${MCA_MCP_NAME:-minecraft-agent}; NAME=${MCA_BOT_NAME:-Claude}
 DEADLINE=$(( $(date +%s) + $(awk "BEGIN{print int($HOURS*3600)}") ))
 cd "$DIR"
-FIRST="You are playing Minecraft through the minecraft-agent MCP tools, unattended: the user is away and will read your report when they come back. Goal: $GOAL
-Play for up to $HOURS hours of real time (until $(date -d @$DEADLINE '+%H:%M')). Never stop to ask questions. Use scripts for long tasks, manual control when stuck, save skills that work, log_progress for important moments. Before you stop, call write_report."
+FIRST="You are playing Minecraft as the player $NAME through the $MCP MCP tools, unattended: the user is away and will read your report when they come back. Goal: $GOAL
+Play for up to $HOURS hours of real time (until $(date -d @$DEADLINE '+%H:%M')). Never stop to ask questions. Use scripts for long tasks, manual control when stuck, save skills that work, log_progress for important moments. Other players or agents may be in the world: read chat events and answer with chat or whisper. Before you stop, call write_report."
+
+run_agent() { # prompt, continue(0/1)
+  local prompt=$1 cont=$2
+  case "$AGENT" in
+    claude)
+      local c=(); (( cont )) && c=(--continue)
+      claude -p "$prompt" "${c[@]}" --allowedTools "mcp__$MCP" ${MCA_MODEL:+--model "$MCA_MODEL"} \
+        --output-format stream-json --verbose >> transcript.jsonl 2>> play.log ;;
+    codex)
+      if (( cont )); then codex exec resume --last --skip-git-repo-check --dangerously-bypass-approvals-and-sandbox ${MCA_MODEL:+-m "$MCA_MODEL"} "$prompt"
+      else codex exec --skip-git-repo-check --dangerously-bypass-approvals-and-sandbox ${MCA_MODEL:+-m "$MCA_MODEL"} "$prompt"; fi >> output.log 2>&1 ;;
+    opencode)
+      local c=(); (( cont )) && c=(--continue)
+      opencode run --auto "${c[@]}" ${MCA_MODEL:+--model "$MCA_MODEL"} "$prompt" >> output.log 2>&1 ;;
+    devin)
+      local c=(); (( cont )) && c=(--continue)
+      devin -p "${c[@]}" --permission-mode dangerous ${MCA_MODEL:+--model "$MCA_MODEL"} -- "$prompt" >> output.log 2>&1 ;;
+  esac
+}
+
 run=1
 while (( $(date +%s) < DEADLINE )); do
   left=$(( (DEADLINE - $(date +%s)) / 60 ))
-  if (( run == 1 )); then prompt=$FIRST; cont=(); else
-    prompt="Keep playing toward the goal ($GOAL). About $left minutes of real time are left. Check status first. Before you stop, update the report with write_report."
-    cont=(--continue)
+  if (( run == 1 )); then prompt=$FIRST; cont=0; else
+    prompt="Keep playing toward the goal ($GOAL). About $left minutes of real time are left. Check status and chat first. Before you stop, update the report with write_report."
+    cont=1
   fi
-  echo "=== run $run, $(date '+%F %T'), $left min left" >> play.log
-  claude -p "$prompt" "${cont[@]}" --allowedTools "mcp__minecraft-agent" ${MCA_MODEL:+--model "$MCA_MODEL"} \
-    --output-format stream-json --verbose >> "transcript.jsonl" 2>> play.log
+  echo "=== run $run ($AGENT), $(date '+%F %T'), $left min left" >> play.log
+  run_agent "$prompt" "$cont"
   code=$?
   # the cost Claude Code reports for this run (the last result line), so ./mca report can add it up
-  cost=$(grep '"type":"result"' transcript.jsonl 2>/dev/null | tail -1 | python3 -c 'import json,sys; print(json.loads(sys.stdin.read()).get("total_cost_usd", ""))' 2>/dev/null)
+  cost=""
+  [[ $AGENT == claude ]] && cost=$(grep '"type":"result"' transcript.jsonl 2>/dev/null | tail -1 | python3 -c 'import json,sys; print(json.loads(sys.stdin.read()).get("total_cost_usd", ""))' 2>/dev/null)
   echo "    exit $code${cost:+, cost \$$cost}" >> play.log
   run=$((run + 1))
   sleep 5

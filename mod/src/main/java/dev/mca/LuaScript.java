@@ -31,7 +31,12 @@ public final class LuaScript {
     private final ArrayDeque<String> log = new ArrayDeque<>();
 
     private final List<LuaValue> onTick = new ArrayList<>(), onHurt = new ArrayList<>(), onInvFull = new ArrayList<>(),
-            onJobDone = new ArrayList<>(), onDeath = new ArrayList<>();
+            onJobDone = new ArrayList<>(), onDeath = new ArrayList<>(), onChat = new ArrayList<>();
+    private final List<Object[]> chats = new ArrayList<>();   // {from, text, direct}
+
+    void queueChat(String from, String text, boolean direct) {
+        if (chats.size() < 50) chats.add(new Object[]{from, text, direct});
+    }
     private final List<Object[]> onMobNear = new ArrayList<>(); // {radius, fn, Set<Integer> seen}
     private final List<Object[]> timers = new ArrayList<>();    // {dueTick, fn, interval}
     private final List<Object[]> jobDone = new ArrayList<>();
@@ -125,6 +130,12 @@ public final class LuaScript {
                     ((LuaValue) t[1]).call();
                     if (bot.script != this) return;
                 }
+            }
+            List<Object[]> newChats = new ArrayList<>(chats);
+            chats.clear();
+            for (Object[] c : newChats) for (LuaValue f : List.copyOf(onChat)) {
+                f.call(LuaValue.valueOf((String) c[0]), LuaValue.valueOf((String) c[1]), LuaValue.valueOf((boolean) c[2]));
+                if (bot.script != this) return;
             }
             for (JsonObject h : hurts) for (LuaValue f : List.copyOf(onHurt)) {
                 f.call(LuaValue.valueOf(h.get("amount").getAsDouble()), LuaValue.valueOf(h.get("source").getAsString()),
@@ -279,6 +290,8 @@ public final class LuaScript {
         def("onHurt", a -> { onHurt.add(a.checkfunction(1)); return null; });
         def("onMobNear", a -> { onMobNear.add(new Object[]{Math.min(a.checkdouble(1), 32.0), a.checkfunction(2), new HashSet<Integer>()}); return null; });
         def("onInventoryFull", a -> { onInvFull.add(a.checkfunction(1)); return null; });
+        def("onChat", a -> { onChat.add(a.checkfunction(1)); return null; });
+        def("whisper", a -> toLua(bot.whisper(a.checkjstring(1), a.checkjstring(2))));
         def("onJobDone", a -> { onJobDone.add(a.checkfunction(1)); return null; });
         def("onDeath", a -> { onDeath.add(a.checkfunction(1)); return null; });
         def("after", a -> { timers.add(new Object[]{ticksRun + Math.max(1, a.checkint(1)), a.checkfunction(2), 0}); return null; });

@@ -583,4 +583,9 @@ public final class ClientBot extends Bot {
     }
 
     @Override protected void sendChat(String m) { lp().connection.sendChat(m); }
+
+    @Override protected void sendCommand(String c) { lp().connection.sendCommand(c); }
+
+    /** Several agents share one world clock; the server decides from what each of them wants. */
+    @Override protected boolean timeShared() { return true; }
 }

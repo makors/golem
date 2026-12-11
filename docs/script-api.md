@@ -27,6 +27,7 @@ if not ok then log("can't mine: " .. err) end
 | `onInventoryFull(fn())` | when the last free slot fills |
 | `onJobDone(fn(kind, ok, reason))` | when `walkTo`, `mine` or `use` finishes (`kind` is `walk`, `mine`, `use`) |
 | `onDeath(fn())` | just before the script ends because the player died |
+| `onChat(fn(from, text, direct))` | when another player or agent says something (`direct` is true for a whisper to you) |
 | `after(ticks, fn())` / `every(ticks, fn())` | timers |
 
 Underwater, `self().air` counts down from 300 (15 s; it is 300 whenever you can breathe, and `self().inWater` tells you if you are in water); at 0 the player starts drowning, you get a `drowning` event and `onHurt` fires with `drown`. Mining underwater is 5 times slower. Scripts that dig or chase ore should skip blocks next to water and swim up when `air` gets low.
@@ -54,6 +55,7 @@ Underwater, `self().air` counts down from 300 (15 s; it is 300 whenever you can 
 | `containerPut(item [, count, slot])` / `containerTake(item [, count, slot])` | move items with real clicks while the screen is open (furnace: put needs slot 0 input or 1 fuel; output is slot 2). Close with `closeContainer()` |
 | `closeContainer()` | |
 | `chat(message)` | say something in chat (max once a second) |
+| `whisper(player, message)` | private message to one player or agent (`/msg`) |
 
 ## Queries
 

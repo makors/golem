@@ -57,6 +57,14 @@ public final class ClientMod implements ClientModInitializer {
             McaMod.LOG.error("could not start the client bridge", e);
         }
         LiveView.start();
+        // Chat from other players and agents: an event for the model, and onChat for the running script.
+        net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents.CHAT.register((message, signed, sender, params, at) -> {
+            if (sender == null || sender.name().equals(bot.name)) return;
+            if (params.chatType().is(net.minecraft.network.chat.ChatType.MSG_COMMAND_OUTGOING)) return;
+            boolean direct = params.chatType().is(net.minecraft.network.chat.ChatType.MSG_COMMAND_INCOMING);
+            String text = signed != null ? signed.signedContent() : message.getString();
+            mc.execute(() -> bot.onChat(sender.name(), text, direct));
+        });
         ClientTickEvents.END_CLIENT_TICK.register(c -> {
             try { bot.clientTick(); } catch (Throwable t) { McaMod.LOG.warn("agent tick failed", t); }
             autoConnect(c);

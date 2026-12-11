@@ -11,6 +11,25 @@ CLIENT_UNIT=minecraft-agent-client
 PLAY_UNIT=minecraft-agent-play
 BOT_NAME="${MCA_BOT_NAME:-Claude}"
 CLIENT_PORT="${MCA_CLIENT_PORT:-25581}"
+VIEW_ADDR="${MCA_VIEW_ADDR:-127.0.0.1:8101}"
+LOGS="$RUN/agent-logs"; FRAMES="$RUN/frames"; SESSIONS="$RUN/sessions"; REPORTS="$RUN/reports"; GOALF="$RUN/goal"
+MCP_NAME=minecraft-agent
+BODY=""
+
+# --body <Name> (or MCA_BODY): act on an extra body added with ./mca body add. Each body is its own Minecraft
+# client in the same world, with its own ports, logs, frames, reports and play loop.
+if [[ ${1:-} == --body ]]; then BODY=${2:?--body needs a name}; shift 2; fi
+BODY=${BODY:-${MCA_BODY:-}}
+if [[ -n $BODY ]]; then
+  [[ -f "$RUN/bodies/$BODY/env" ]] || { echo "error: no body named $BODY (./mca body list)" >&2; exit 1; }
+  # shellcheck disable=SC1090
+  source "$RUN/bodies/$BODY/env"
+  BOT_NAME=$MCA_BOT_NAME; CLIENT_PORT=$MCA_CLIENT_PORT; VIEW_ADDR=$MCA_VIEW_ADDR
+  LOGS=$MCA_LOG_DIR; FRAMES=$MCA_FRAMES_DIR; B="$RUN/bodies/$BODY"
+  SESSIONS="$B/sessions"; REPORTS="$B/reports"; GOALF="$B/goal"
+  CLIENT_UNIT="minecraft-agent-client@$BODY"; PLAY_UNIT="minecraft-agent-play-$BODY"
+  MCP_NAME="minecraft-agent-$(echo "$BODY" | tr '[:upper:]' '[:lower:]')"
+fi
 # shellcheck source=server/versions.env
 source "$ROOT/server/versions.env"
 
@@ -54,7 +73,8 @@ build_mod() {
   ( cd "$ROOT/mod" && JAVA_HOME="$(readlink -f "$jdk")" ./gradlew -q --no-daemon build )
   # copy then rename: a running game keeps reading its old jar
   local d
-  for d in "$SRV/mods" "$CLI/mods"; do
+  for d in "$SRV/mods" "$CLI/mods" "$RUN"/bodies/*/game/mods; do
+    [[ $d == *"*"* ]] && continue
     mkdir -p "$d"
     cp "$ROOT"/mod/build/libs/minecraft-agent-mod.jar "$d/.minecraft-agent-mod.jar.new"
     mv -f "$d/.minecraft-agent-mod.jar.new" "$d/minecraft-agent-mod.jar"
@@ -139,6 +159,20 @@ TimeoutStopSec=30
 [Install]
 WantedBy=default.target
 EOF
+  # extra bodies (./mca body add): one instance per body, settings in run/bodies/<Name>/env
+  cat > "$d/minecraft-agent-client@.service" <<EOF
+[Unit]
+Description=minecraft-agent: extra agent body %i
+After=$UNIT.service
+
+[Service]
+Environment=PATH=$PATH
+EnvironmentFile=$RUN/bodies/%i/env
+ExecStart=$ROOT/server/client.sh
+Restart=on-failure
+RestartSec=15
+TimeoutStopSec=30
+EOF
   systemctl --user daemon-reload
 }
 
@@ -169,12 +203,86 @@ cmd_start() {
     python3 "$ROOT/agent/mca_agent/rcon.py" bluemap reload >/dev/null || true
   fi
   say "Server is up on 127.0.0.1:25565 ($MC_VERSION). Map: http://localhost:8100"
+  if [[ -z $BODY ]]; then
+    systemctl --user start "$CLIENT_UNIT"
+    echo "starting $BOT_NAME's client..."; wait_client
+    say "$BOT_NAME is in the world. Watch it live: http://$VIEW_ADDR/"
+  fi
+  local b
+  for b in $(body_names); do [[ -z $BODY || $b == "$BODY" ]] && "$ROOT/mca" --body "$b" start-client; done
+  return 0
+}
+
+body_names() { local d; for d in "$RUN"/bodies/*/; do [[ -f "$d/env" ]] && basename "$d"; done; return 0; }
+
+cmd_start_client() {
   systemctl --user start "$CLIENT_UNIT"
   echo "starting $BOT_NAME's client..."; wait_client
-  say "$BOT_NAME is in the world. Watch it live: http://${MCA_VIEW_ADDR:-127.0.0.1:8101}/"
+  say "$BOT_NAME is in the world. Watch it live: http://$VIEW_ADDR/"
+}
+
+# Extra bodies: more agents in the same world. Each gets a client, a live view and an MCP server of its own.
+cmd_body() {
+  case "${1:-list}" in
+    add)
+      local name=${2:-}; [[ $name =~ ^[A-Za-z0-9_]{3,16}$ ]] || die "usage: ./mca body add <Name> (3-16 letters, digits or _)"
+      [[ $name == "$BOT_NAME" || -d "$RUN/bodies/$name" ]] && die "$name already exists"
+      [[ -d "$CLI/versions" ]] || die "run ./mca setup first"
+      local n; n=$(( $(body_names | wc -l) + 1 ))
+      local d="$RUN/bodies/$name"; mkdir -p "$d/game/mods"
+      cp "$CLI"/mods/*.jar "$d/game/mods/"
+      cp "$ROOT/server/client-options.txt" "$d/game/options.txt"
+      cat > "$d/env" <<EOF
+MCA_BOT_NAME=$name
+MCA_CLIENT_PORT=$((25600 + n))
+MCA_VIEW_ADDR=127.0.0.1:$((8110 + n))
+MCA_LOG_DIR=$d/agent-logs
+MCA_FRAMES_DIR=$d/frames
+MCA_MC_DIR=$d/game
+EOF
+      install_units
+      say "Added $name: live view http://127.0.0.1:$((8110 + n))/, MCP server ./mca --body $name mcp"
+      systemctl --user is-active -q "$UNIT" && "$ROOT/mca" --body "$name" start-client
+      echo "Connect an agent to it: ./mca --body $name connect <claude|codex|opencode|devin>" ;;
+    list)
+      printf '%-16s %-8s %s\n' BODY CLIENT "LIVE VIEW"
+      printf '%-16s %-8s %s\n' "$BOT_NAME" "$(systemctl --user is-active "minecraft-agent-client" 2>/dev/null)" "http://${MCA_VIEW_ADDR:-127.0.0.1:8101}/"
+      local b; for b in $(body_names); do
+        ( source "$RUN/bodies/$b/env"; printf '%-16s %-8s %s\n' "$b" "$(systemctl --user is-active "minecraft-agent-client@$b" 2>/dev/null)" "http://$MCA_VIEW_ADDR/" )
+      done ;;
+    remove)
+      local name=${2:-}; [[ -n $name && -d "$RUN/bodies/$name" ]] || die "usage: ./mca body remove <Name>"
+      systemctl --user stop "minecraft-agent-play-$name" "minecraft-agent-client@$name" 2>/dev/null || true
+      rm -rf "$RUN/bodies/$name"; echo "removed $name" ;;
+    *) die "./mca body add <Name> | list | remove <Name>" ;;
+  esac
+}
+
+# Register this body's MCP server with an agent CLI (replacing an older entry with the same name).
+cmd_connect() {
+  local agent=${1:-claude} cmd=("$ROOT/mca")
+  [[ -n $BODY ]] && cmd+=(--body "$BODY")
+  cmd+=(mcp)
+  command -v "$agent" >/dev/null || die "$agent is not installed"
+  case "$agent" in
+    claude)   claude mcp remove --scope user "$MCP_NAME" >/dev/null 2>&1 || true
+              claude mcp add --scope user "$MCP_NAME" -- "${cmd[@]}" ;;
+    codex)    codex mcp remove "$MCP_NAME" >/dev/null 2>&1 || true
+              codex mcp add "$MCP_NAME" -- "${cmd[@]}" ;;
+    opencode) opencode mcp add --global "$MCP_NAME" -- "${cmd[@]}" ;;
+    devin)    devin mcp remove "$MCP_NAME" >/dev/null 2>&1 || true
+              devin mcp add "$MCP_NAME" -- "${cmd[@]}" ;;
+    *) die "connect claude|codex|opencode|devin (any other MCP client: run ${cmd[*]} as a stdio server)" ;;
+  esac
+  say "$agent can now use the $MCP_NAME tools ($BOT_NAME's body)"
 }
 
 cmd_stop() {
+  if [[ -n $BODY ]]; then
+    systemctl --user stop "$PLAY_UNIT" "$CLIENT_UNIT" 2>/dev/null || true; echo "stopped $BOT_NAME"; return 0
+  fi
+  local b
+  for b in $(body_names); do systemctl --user stop "minecraft-agent-play-$b" "minecraft-agent-client@$b" 2>/dev/null || true; done
   systemctl --user stop "$PLAY_UNIT" 2>/dev/null || true
   systemctl --user stop "$CLIENT_UNIT" 2>/dev/null || true
   systemctl --user stop "$UNIT"; echo "stopped"
@@ -184,14 +292,14 @@ cmd_status() {
   printf 'server: %s\n' "$(systemctl --user is-active "$UNIT" || true)"
   printf 'client: %s %s\n' "$(systemctl --user is-active "$CLIENT_UNIT" || true)" "$(client_get /client 2 || true)"
   if systemctl --user is-active -q "$PLAY_UNIT" 2>/dev/null; then
-    printf 'claude: playing: %s\n' "$(cat "$RUN/goal" 2>/dev/null)"
+    printf 'agent:  playing: %s\n' "$(cat "$GOALF" 2>/dev/null)"
   else
-    printf 'claude: not playing%s\n' "$([[ -f "$RUN/goal" ]] && echo " (last goal: $(cat "$RUN/goal"))")"
+    printf 'agent:  not playing%s\n' "$([[ -f "$GOALF" ]] && echo " (last goal: $(cat "$GOALF"))")"
   fi
   if python3 "$ROOT/agent/mca_agent/rcon.py" list >/dev/null 2>&1; then
     python3 "$ROOT/agent/mca_agent/rcon.py" list
   fi
-  [[ -f "$RUN/agent-logs/progress.log" ]] && { echo "--- progress (last 8)"; tail -8 "$RUN/agent-logs/progress.log"; }
+  [[ -f "$LOGS/progress.log" ]] && { echo "--- progress (last 8)"; tail -8 "$LOGS/progress.log"; }
   return 0
 }
 
@@ -201,41 +309,47 @@ cmd_logs() {
   case "${1:-server}" in
     server) journalctl --user -u "$UNIT" -n 100 -f ;;
     client) journalctl --user -u "$CLIENT_UNIT" -n 100 -f ;;
-    progress) tail -n 50 -f "$RUN/agent-logs/progress.log" ;;
-    claude) local s; s=$(ls -1d "$RUN"/sessions/*/ 2>/dev/null | tail -1); [[ -n $s ]] || die "no ./mca play session yet"
-            tail -n 200 -f "$s/transcript.jsonl" | python3 -u "$ROOT/server/transcript.py" ;;
-    *) die "logs server|client|progress|claude" ;;
+    progress) tail -n 50 -f "$LOGS/progress.log" ;;
+    agent|claude) local s; s=$(ls -1d "$SESSIONS"/*/ 2>/dev/null | tail -1); [[ -n $s ]] || die "no ./mca play session yet"
+            if [[ -f "$s/transcript.jsonl" ]]; then tail -n 200 -f "$s/transcript.jsonl" | python3 -u "$ROOT/server/transcript.py"
+            else tail -n 100 -f "$s/output.log"; fi ;;
+    *) die "logs server|client|progress|agent" ;;
   esac
 }
 
 cmd_play() {
+  local agent=${MCA_AGENT:-claude}
+  if [[ ${1:-} == --agent ]]; then agent=${2:?--agent needs claude, codex, opencode or devin}; shift 2; fi
   local goal=${1:-}; local hours=${2:-4}
-  [[ -n $goal ]] || die 'usage: ./mca play "<goal>" [hours]'
-  command -v claude >/dev/null || die "Claude Code (claude) is not installed"
+  [[ -n $goal ]] || die 'usage: ./mca [--body Name] play [--agent claude|codex|opencode|devin] "<goal>" [hours]'
+  command -v "$agent" >/dev/null || die "$agent is not installed"
+  case "$agent" in claude|codex|opencode|devin) ;; *) die "play supports claude, codex, opencode and devin" ;; esac
   systemctl --user is-active -q "$UNIT" || cmd_start
   systemctl --user is-active -q "$PLAY_UNIT" && die "already playing; ./mca halt first"
-  local dir; dir="$RUN/sessions/$(date +%Y-%m-%d_%H%M)"; mkdir -p "$dir"
-  echo "$goal" > "$RUN/goal"
+  local dir; dir="$SESSIONS/$(date +%Y-%m-%d_%H%M)"; mkdir -p "$dir"
+  echo "$goal" > "$GOALF"
   systemctl --user reset-failed "$PLAY_UNIT" 2>/dev/null || true
+  echo "$agent" > "$dir/agent"
   systemd-run --user --quiet --unit="$PLAY_UNIT" --setenv=PATH="$PATH" --setenv=HOME="$HOME" \
+    --setenv=MCA_AGENT="$agent" --setenv=MCA_MCP_NAME="$MCP_NAME" --setenv=MCA_BOT_NAME="$BOT_NAME" \
     ${MCA_MODEL:+--setenv=MCA_MODEL="$MCA_MODEL"} "$ROOT/server/play.sh" "$goal" "$hours" "$dir"
-  say "Claude is playing: $goal ($hours h). Watch: ./mca logs progress    Stop: ./mca halt"
+  say "$agent is playing $BOT_NAME: $goal ($hours h). Watch: ./mca${BODY:+ --body $BODY} logs progress    Stop: ./mca${BODY:+ --body $BODY} halt"
 }
 
 cmd_halt() {
-  systemctl --user stop "$PLAY_UNIT" 2>/dev/null && echo "stopped Claude" || echo "Claude was not playing"
+  systemctl --user stop "$PLAY_UNIT" 2>/dev/null && echo "stopped the agent playing $BOT_NAME" || echo "no agent was playing $BOT_NAME"
   curl -s -XPOST -d "{\"why\":\"./mca halt\"}" http://127.0.0.1:$CLIENT_PORT/script/stop >/dev/null 2>&1 || true   # world freezes once nobody controls the player
 }
 
 cmd_report() {
-  local r; r=$(ls -1 "$RUN"/reports/*.md 2>/dev/null | tail -1 || true)
+  local r; r=$(ls -1 "$REPORTS"/*.md 2>/dev/null | tail -1 || true)
   if [[ -n $r ]]; then say "Report: $r"; cat "$r"; else echo "no report yet (Claude writes one with write_report)"; fi
-  if [[ -f "$RUN/agent-logs/progress.log" ]]; then
-    echo; say "Progress log (last 30 lines of $RUN/agent-logs/progress.log)"; tail -30 "$RUN/agent-logs/progress.log"
+  if [[ -f "$LOGS/progress.log" ]]; then
+    echo; say "Progress log (last 30 lines of $LOGS/progress.log)"; tail -30 "$LOGS/progress.log"
     echo; printf 'deaths: %s   scripts run: %s   skills: %s\n' \
-      "$(grep -c 'DIED' "$RUN/agent-logs/progress.log")" "$(grep -c 'started$' "$RUN/agent-logs/progress.log")" \
+      "$(grep -c 'DIED' "$LOGS/progress.log")" "$(grep -c 'started$' "$LOGS/progress.log")" \
       "$(ls "$ROOT"/skills/*.lua 2>/dev/null | wc -l)"
-    local spent; spent=$(cat "$RUN"/sessions/*/play.log 2>/dev/null | grep -o 'cost \$[0-9.]*' | tr -d 'cost $' | awk '{s+=$1} END {if (NR) printf "%.2f", s}')
+    local spent; spent=$(cat "$SESSIONS"/*/play.log 2>/dev/null | grep -o 'cost \$[0-9.]*' | tr -d 'cost $' | awk '{s+=$1} END {if (NR) printf "%.2f", s}')
     [[ -n $spent ]] && printf 'Claude Code cost of ./mca play runs so far: $%s (a run stopped with ./mca halt is not counted)\n' "$spent"
   fi
 }
@@ -245,6 +359,7 @@ cmd_reset() {
   [[ $yes == 1 ]] || die "this deletes the world. Run: ./mca reset --yes"
   cmd_stop || true
   rm -rf "$SRV/world" "$SRV/bluemap/web/maps" "$SRV/agent-logs" "$RUN/agent-logs" "$RUN/frames" "$RUN/goal"
+  local b; for b in "$RUN"/bodies/*/; do [[ -d $b ]] && rm -rf "$b/agent-logs" "$b/frames" "$b/goal"; done
   echo "deleted the world, the map, the progress log and the saved frames. Kept: skills/, run/reports/, run/sessions/, timelapse videos. ./mca start makes a new world"
 }
 
@@ -256,26 +371,30 @@ cmd_frame() { # save what the agent sees right now
 
 cmd_timelapse() { # stitch the saved POV frames of one day into a video
   local day=${1:-$(date +%F)} out
-  [[ -d "$RUN/frames/$day" ]] || die "no frames for $day yet: frames are saved every 3 s of play (a script running or manual steps), so let Claude play first"
-  out="$RUN/timelapse-$day.mp4"
+  [[ -d "$FRAMES/$day" ]] || die "no frames for $day yet: frames are saved every 3 s of play (a script running or manual steps), so let Claude play first"
+  out="$RUN/timelapse-$day${BODY:+-$BODY}.mp4"
   command -v ffmpeg >/dev/null || die "needs ffmpeg"
-  ffmpeg -loglevel error -y -framerate "${MCA_TIMELAPSE_FPS:-24}" -pattern_type glob -i "$RUN/frames/$day/*.jpg" \
+  ffmpeg -loglevel error -y -framerate "${MCA_TIMELAPSE_FPS:-24}" -pattern_type glob -i "$FRAMES/$day/*.jpg" \
     -c:v libx264 -pix_fmt yuv420p "$out"
-  echo "$out ($(ls "$RUN/frames/$day" | wc -l) frames)"
+  echo "$out ($(ls "$FRAMES/$day" | wc -l) frames)"
 }
 
 cmd_help() {
   cat <<EOF
 ./mca setup --accept-eula   download server, build the mod, install services
 ./mca start | stop | status
-./mca play "<goal>" [hours] Claude plays unattended (headless Claude Code), default 4 h
-./mca halt                  stop Claude, keep the server up (world freezes)
+./mca play [--agent claude|codex|opencode|devin] "<goal>" [hours]
+                            an agent plays unattended (headless), default Claude Code, 4 h
+./mca halt                  stop the agent, keep the server up (world freezes)
+./mca connect <agent>       give claude, codex, opencode or devin the MCP tools for this body
+./mca body add <Name>       another body (client) in the same world; list | remove <Name>
+./mca --body <Name> <cmd>   any command for that body: connect, play, halt, status, frame, report, logs
 ./mca report                print the latest session report
-./mca mcp                   the MCP server (Claude Code runs this; see README)
+./mca mcp                   the stdio MCP server (agents run this; see README)
 ./mca cmd <command>         run a server command, e.g. ./mca cmd tick freeze
 ./mca frame [file.png]      save what the agent sees right now (its first-person view)
 ./mca timelapse [YYYY-MM-DD] stitch the day's saved POV frames into an mp4
-./mca logs [server|client|progress|claude]
+./mca logs [server|client|progress|agent]
 ./mca reset --yes           delete the world
 EOF
 }
@@ -283,9 +402,13 @@ EOF
 sub=${1:-help}; shift || true
 case "$sub" in
   setup|start|stop|status|cmd|logs|reset|help|play|halt|report|frame|timelapse) "cmd_$sub" "$@" ;;
-  mcp) exec uv run --quiet --directory "$ROOT/agent" mca-mcp ;;   # stdio MCP server for Claude Code
+  mcp) export MCA_CLIENT_BRIDGE="http://127.0.0.1:$CLIENT_PORT" MCA_REPORTS="$REPORTS"   # stdio MCP server for any agent
+       exec uv run --quiet --directory "$ROOT/agent" mca-mcp ;;
+  body|connect) "cmd_$sub" "$@" ;;
+  start-client) cmd_start_client ;;
   build) build_mod; echo "restart the server to load it: ./mca restart" ;;
   restart) systemctl --user restart "$UNIT"; echo "restarting..."; wait_ready
-           systemctl --user restart "$CLIENT_UNIT"; wait_client; echo "up" ;;
+           systemctl --user restart "$CLIENT_UNIT"; wait_client
+           for b in $(body_names); do systemctl --user restart "minecraft-agent-client@$b"; done; echo "up" ;;
   *) [[ -f "$ROOT/server/mca-$sub.sh" ]] && source "$ROOT/server/mca-$sub.sh" "$@" || { cmd_help; exit 1; } ;;
 esac
