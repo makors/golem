@@ -11,9 +11,7 @@ Golem lets an AI agent play survival in a local Minecraft world. It writes scrip
 ## Quick start
 
 ```
-Set up Golem from https://github.com/makors/golem using docs/guide.md.
-Ask me before accepting the Minecraft EULA. Send me the live view link,
-then play survival and build a cabin by the water.
+Set up https://github.com/makors/golem and build a cabin by the water.
 ```
 
 <p align="center">
