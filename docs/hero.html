@@ -12,8 +12,8 @@ chromium --headless=new --hide-scrollbars --force-device-scale-factor=1 --window
 </style>
 <main>
   <canvas width="640" height="240"></canvas>
-  <img src="logo.svg" alt="" style="left:598px;top:116px;width:166px">
-  <img src="../assets/golem/wordmark.svg" alt="Golem" style="left:795px;top:128px;width:526px">
+  <img src="logo.svg" alt="" style="left:568px;top:270px;width:180px">
+  <img src="../assets/golem/wordmark.svg" alt="Golem" style="left:782px;top:280px;width:559px">
 </main>
 <script>
 const c = document.querySelector('canvas').getContext('2d')
@@ -37,11 +37,11 @@ function glow(x,y,r,color) {
   g.addColorStop(1,'transparent')
   box(x-r,y-r,2*r,2*r,g)
 }
-gradient(0,163,['#081c27','#123845','#22626b','#77bdad','#ffde91'])
-glow(356,157,104,'#ffe19bc9')
-for(let i=0;i<148;i++){
-  const x=rand(640),y=rand(91)
-  if(x>184 && x<456 && y>25) continue
+gradient(0,184,['#06131f','#0d2535','#153649','#1a4958','#24596a','#328080','#a6d7ba'])
+glow(115,92,92,'#ffe19bc9')
+for(let i=0;i<330;i++){
+  const x=rand(640),y=rand(128)
+  if(x>165 && x<475 && y>76) continue
   box(x,y,1,1,'#cbfffaaa')
   if(i%17===0){
     box(x-1,y,3,1,'#cbfffa90')
@@ -49,15 +49,15 @@ for(let i=0;i<148;i++){
   }
 }
 // Long stepped clouds catching the first sunlight
-for(const [x,y,w] of [[10,58,91],[100,88,80],[167,106,84],[253,114,58],[399,102,71],[518,62,112],[469,80,48]]){
+for(const [x,y,w] of [[10,58,91],[100,88,80],[123,62,55],[273,41,58],[425,65,71],[518,62,112],[469,80,48]]){
   for(let i=0;i<16;i++){
     const u=rand(w),h=rand(5)+1
     box(x+u,y-h-rand(3),rand(31)+6,h,'#94dbc621')
   }
   box(x+12,y,w*.78,1,'#ffdf9e77')
 }
-box(345,132,22,22,'#fff6c5')
-glow(356,144,42,'#ffec9966')
+box(104,68,22,22,'#fff6c5')
+glow(115,79,42,'#ffec9966')
 
 function pine(x,y,h,dark,light=dark) {
   box(x-1,y-h,Math.max(1,h/21),h,dark)
@@ -83,9 +83,9 @@ function ridge(points,step,base,lit,shade,trees=0,snow=0){
     if(trees && rand(3)) pine(x,y+4,6+rand(trees),base,lit)
   }
 }
-ridge([[0,95],[84,117],[153,84],[218,136],[255,117],[316,150],[382,160],[444,110],[473,124],[526,80],[640,114]],3,'#579590','#88b8a1','#518c893d',0,1)
-ridge([[0,64],[47,108],[88,82],[167,143],[210,127],[301,166],[358,174],[416,147],[491,132],[544,106],[640,88]],4,'#306d70','#478884','#21566244',10)
-ridge([[0,105],[103,130],[140,154],[232,166],[313,187],[381,186],[473,157],[548,141],[640,98]],3,'#174854','#235e60','#0c374646',17)
+ridge([[0,95],[84,117],[147,110],[184,163],[255,164],[316,178],[382,173],[444,162],[483,121],[526,74],[640,114]],3,'#579590','#88b8a1','#518c893d',0,1)
+ridge([[0,64],[47,108],[88,82],[167,158],[210,170],[301,177],[358,184],[416,174],[491,134],[544,106],[640,88]],4,'#306d70','#478884','#21566244',10)
+ridge([[0,105],[103,130],[140,154],[232,180],[313,187],[381,186],[473,157],[548,141],[640,98]],3,'#174854','#235e60','#0c374646',17)
 // Mirror the valley in broken horizontal strips.
 const reflection=c.getImageData(0,0,640,184)
 for(let y=184;y<240;y++){
@@ -96,7 +96,7 @@ gradient(184,56,['#72c5b33b','#102e45cc'])
 for(let i=0;i<260;i++){
   const y=184+rand(56)
   box(rand(640),y,rand(21)+2,1,'#92ded637')
-  if(i%4===0) box(351+rand(36)-18,y,rand(18)+2,1,'#ffe29d99')
+  if(i%4===0) box(302+rand(36)-18,y,rand(18)+2,1,'#a2e9cf80')
 }
 function bank(x,y,w){
   box(x,y,w,240-y,'#091e29')
@@ -116,7 +116,7 @@ for(let i=0;i<28;i++){
   pine(i*9,y+4,Math.floor((30-i)*(.8+rand(23)/10)),'#0c2c37','#16454a')
 }
 for(let i=0;i<26;i++){
-  const y=176-Math.floor(i/4)*9
+  const y=186-Math.floor(i/6)*9
   bank(406+i*9,y,9)
   if(i>9) pine(406+i*9,y+4,rand(50)+21,'#092532','#153f43')
 }
@@ -124,13 +124,15 @@ for(const [x,y,h] of [[13,198,183],[61,223,147],[95,241,109],[176,250,66],[632,2
   pine(x,y,h,'#061922','#0b2931')
 }
 // Preserve the lake under the ledge.
-const lake=c.getImageData(388,196,9,44)
-bank(397,176,9)
-bank(388,176,9)
-box(379,176,9,10,'#103140')
-box(379,176,9,2,'#327262')
-c.putImageData(lake,388,196)
+const lake=c.getImageData(388,206,9,34)
+bank(397,186,9)
+bank(388,186,9)
+box(379,186,9,10,'#103140')
+box(379,186,9,2,'#327262')
+c.putImageData(lake,388,206)
 // Explorer with a lantern, facing the valley
+c.save()
+c.translate(24,1)
 const ink='#071a25',rim='#fabc69'
 box(451,160,6,16,ink)
 box(461,160,6,16,ink)
@@ -153,6 +155,7 @@ box(435,157,7,9,ink)
 box(436,159,5,5,'#ffac32')
 box(437,159,3,4,'#fffac2')
 glow(438,161,20,'#ffad346e')
+c.restore()
 for(let i=0;i<50;i++){
   const x=rand(640),y=143+rand(97)
   if(x>219 && x<405) continue
