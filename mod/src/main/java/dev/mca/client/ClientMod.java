@@ -99,7 +99,9 @@ public final class ClientMod implements ClientModInitializer {
         }
         int every = Integer.parseInt(McaMod.env("MCA_FRAME_EVERY", "15"));
         // Timelapse: only while the world runs (a frozen world means the model is thinking; nothing changes).
-        if (every > 0 && !framing && now - lastFrame > every * 1000L && bot.runsNormally()) {
+        boolean inGame = mc.screen == null || mc.screen instanceof net.minecraft.client.gui.screens.DeathScreen
+                || mc.screen instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+        if (every > 0 && !framing && inGame && mc.getOverlay() == null && now - lastFrame > every * 1000L && bot.runsNormally()) {
             lastFrame = now;
             framing = true;
             Thread t = new Thread(() -> {
