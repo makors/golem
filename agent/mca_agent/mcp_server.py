@@ -269,7 +269,7 @@ async def _wait_script(wait_seconds: float) -> dict:
         seen += evs
         for e in evs:
             wake = e["type"] == "report" and e.get("kind") in ("stuck", "low health", "help")
-            if wake or e["type"] == "low_health":
+            if wake or e["type"] in ("low_health", "drowning"):
                 log = await call("/script/log")
                 return {"finished": False, "woke_on": _slim_events([e])[0],
                         "note": "the script is still running; decide: let it continue (wait_for_script), stop_script, or take_control",

@@ -51,6 +51,7 @@ public final class Progress {
             case "spawned" -> "spawned " + str(e, "name");
             case "control" -> "control -> " + str(e, "owner") + " (" + str(e, "why") + ")";
             case "low_health" -> "low health: " + str(e, "health");
+            case "drowning" -> "out of air, drowning (health " + str(e, "health") + ")";
             case "report" -> "report from " + str(e, "script") + ": " + str(e, "kind") + " " + str(e, "message");
             case "note" -> "NOTE: " + str(e, "message");
             case "status" -> "status: " + str(e, "message");

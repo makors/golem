@@ -292,6 +292,7 @@ public abstract class Bot {
         r.addProperty("z", round(p.getZ()));
         r.addProperty("hp", round(p.getHealth()));
         r.addProperty("food", p.getFoodData().getFoodLevel());
+        if (p.getAirSupply() < p.getMaxAirSupply()) r.addProperty("air", p.getAirSupply());
         r.addProperty("action", lastAction);
         if (job != null) r.addProperty("job", job.describe());
         StringBuilder threats = new StringBuilder();
@@ -308,7 +309,16 @@ public abstract class Bot {
             events.emit("low_health", e);
         }
         lastHealth = p.getHealth();
+        // out of breath: a player sees the bubbles run out; tell the script once per dive
+        if (p.getAirSupply() <= 0 && !drowningReported) {
+            drowningReported = true;
+            JsonObject e = new JsonObject();
+            e.addProperty("health", p.getHealth());
+            events.emit("drowning", e);
+        } else if (p.getAirSupply() >= p.getMaxAirSupply()) drowningReported = false;
     }
+
+    private boolean drowningReported;
 
     public static double round(double v) { return Math.round(v * 10) / 10.0; }
 

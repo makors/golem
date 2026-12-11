@@ -22,12 +22,14 @@ if not ok then log("can't mine: " .. err) end
 | Function | Called |
 | --- | --- |
 | `onTick(fn())` | every tick |
-| `onHurt(fn(amount, source, attackerId))` | after the player takes damage |
+| `onHurt(fn(amount, source, attackerId))` | after the player takes damage (`source` is e.g. `mob`, `fall`, `drown`, `lava`) |
 | `onMobNear(radius, fn(mob))` | when a hostile mob enters `radius` (≤ 32) |
 | `onInventoryFull(fn())` | when the last free slot fills |
 | `onJobDone(fn(kind, ok, reason))` | when `walkTo`, `mine` or `use` finishes (`kind` is `walk`, `mine`, `use`) |
 | `onDeath(fn())` | just before the script ends because the player died |
 | `after(ticks, fn())` / `every(ticks, fn())` | timers |
+
+Underwater, `state().air` counts down from 300 (15 s); at 0 the player starts drowning, you get a `drowning` event and `onHurt` fires with `drown`. Mining underwater is 5 times slower. Scripts that dig or chase ore should skip blocks next to water and swim up when `air` gets low.
 
 ## Movement and actions
 
