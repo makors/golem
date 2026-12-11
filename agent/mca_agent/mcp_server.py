@@ -260,8 +260,13 @@ async def script_api() -> str:
     return API_DOC.read_text()
 
 
+CHECKIN = float(os.environ.get("MCA_CHECKIN_SECONDS", "60"))
+
+
 async def _wait_script(wait_seconds: float) -> dict:
-    deadline = time.time() + max(0.0, min(wait_seconds, 600))
+    # Never wait blind for long: come back at least every CHECKIN seconds with a frame, so a script
+    # that is doing something silly (walking into a lake, digging the wrong way) gets noticed.
+    deadline = time.time() + max(0.0, min(wait_seconds, CHECKIN))
     seen = []
     while True:
         left = deadline - time.time()
@@ -282,29 +287,34 @@ async def _wait_script(wait_seconds: float) -> dict:
         if time.time() >= deadline:
             log = await call("/script/log")
             st = await call("/state")
-            return {"finished": False, "note": "script still running; call wait_for_script again, or stop_script / take_control",
+            return {"finished": False, "note": "check-in: the script is still running. Look at the frame and the log: if it looks right, wait_for_script again; if not, stop_script or take_control",
                     "script": log.get("script"), "ticks": log.get("ticks"), "recent_log": log.get("log", [])[-10:],
                     "events": _slim_events([x for x in seen if x["type"] != "status"]), "state": brief(st)}
 
 
 @mcp.tool()
-async def run_script(name: str, source: str, wait_seconds: float = 30, budget: int = 20000) -> str:
-    """Start a Lua script (see script_api) that controls the player every tick, replacing any running script and ending manual control. Then wait up to wait_seconds (max 600) for it to end. Returns the end reason (done/fail/error/budget/died), message, log and state, or 'still running'."""
+async def run_script(name: str, source: str, wait_seconds: float = 30, budget: int = 20000) -> list | str:
+    """Start a Lua script (see script_api) that controls the player every tick, replacing any running script and ending manual control. Then wait up to wait_seconds (at most 60: you always get a check-in with a frame within a minute) for it to end. Returns the end reason (done/fail/error/budget/died), message, log and state, or 'still running', plus what the player sees."""
     try:
         await _events_since_last(0)
         r = await call("/script", {"name": name, "source": source, "budget": budget})
         res = await _wait_script(wait_seconds)
         res["started"] = r.get("started")
-        return out(res)
+        return await _with_frame(res)
     except BridgeError as e:
         return err(e)
 
 
+async def _with_frame(res: dict) -> list:
+    img = await frame()
+    return [out(res), img] if img else [out(res)]
+
+
 @mcp.tool()
-async def wait_for_script(wait_seconds: float = 120) -> str:
-    """Wait (max 600 s) for the running script to end. Returns its result, or its recent log and the state if it is still running."""
+async def wait_for_script(wait_seconds: float = 60) -> list | str:
+    """Wait (at most 60 s, then you get a check-in) for the running script to end. Returns its result, or its recent log and the state if it is still running, plus what the player sees."""
     try:
-        return out(await _wait_script(wait_seconds))
+        return await _with_frame(await _wait_script(wait_seconds))
     except BridgeError as e:
         return err(e)
 
@@ -390,7 +400,7 @@ async def save_skill(name: str, description: str, source: str) -> str:
 
 
 @mcp.tool()
-async def run_skill(name: str, wait_seconds: float = 30) -> str:
+async def run_skill(name: str, wait_seconds: float = 30) -> list | str:
     """Run a saved skill as the current script (same as run_script with the skill's source)."""
     try:
         src = _skill_path(name).read_text()
