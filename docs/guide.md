@@ -2,7 +2,7 @@
 
 ## What you need
 
-| | |
+| Requirement | Details |
 | --- | --- |
 | Minecraft | A copy of Java Edition. Setup downloads the client from Mojang. The local server listens on `127.0.0.1` in offline mode. The player joins without a Microsoft login. |
 | Machine | Linux with systemd user services. Tested on NixOS with software rendering. A GPU is optional. |
