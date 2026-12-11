@@ -289,8 +289,18 @@ cmd_connect() {
     codex)    codex mcp remove "$MCP_NAME" >/dev/null 2>&1 || true
               codex mcp add "$MCP_NAME" -- "${cmd[@]}" ;;
     opencode) opencode mcp add --global "$MCP_NAME" -- "${cmd[@]}" ;;
-    devin)    devin mcp remove "$MCP_NAME" >/dev/null 2>&1 || true
-              devin mcp add "$MCP_NAME" -- "${cmd[@]}" ;;
+    devin)    devin mcp remove --scope user "$MCP_NAME" >/dev/null 2>&1 || true
+              devin mcp add --scope user "$MCP_NAME" -- "${cmd[@]}"
+              # headless devin only runs in trusted folders; trust this project's run/ (play sessions live there)
+              python3 - "$RUN" <<'PY'
+import json, os, sys
+f = os.path.expanduser("~/.local/share/devin/cli/trusted_workspaces.json")
+d = json.load(open(f)) if os.path.exists(f) else {}
+paths = d.setdefault("trusted_paths", [])
+if sys.argv[1] not in paths: paths.append(sys.argv[1])
+os.makedirs(os.path.dirname(f), exist_ok=True); json.dump(d, open(f, "w"))
+PY
+              ;;
     *) die "connect claude|codex|opencode|devin (any other MCP client: run ${cmd[*]} as a stdio server)" ;;
   esac
   say "$agent can now use the $MCP_NAME tools ($BOT_NAME's body)"
