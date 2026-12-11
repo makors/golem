@@ -69,7 +69,7 @@ public final class Pathfinder {
             net.minecraft.world.phys.Vec3 eye = new net.minecraft.world.phys.Vec3(feet.getX() + 0.5, feet.getY() + 1.62, feet.getZ() + 0.5);
             if (new net.minecraft.world.phys.AABB(block).distanceToSqr(eye) >= reach * reach) return false;
             var hit = level.clip(new net.minecraft.world.level.ClipContext(eye, net.minecraft.world.phys.Vec3.atCenterOf(block),
-                    net.minecraft.world.level.ClipContext.Block.OUTLINE, net.minecraft.world.level.ClipContext.Fluid.NONE,
+                    net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE,
                     net.minecraft.world.phys.shapes.CollisionContext.empty()));
             return hit.getType() != net.minecraft.world.phys.HitResult.Type.BLOCK || hit.getBlockPos().equals(block);
         };

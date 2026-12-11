@@ -30,7 +30,7 @@ public final class MineJob implements Job {
         if (s.isAir()) return new Outcome(true, "block is gone");
         if (!p.isWithinBlockInteractionRange(pos, 0)) return new Outcome(false, "out of reach");
         Vec3 c = Vec3.atCenterOf(pos);
-        BlockHitResult hit = level.clip(new ClipContext(p.getEyePosition(), c, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, p));
+        BlockHitResult hit = level.clip(new ClipContext(p.getEyePosition(), c, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p));
         if (hit.getType() == HitResult.Type.BLOCK && !hit.getBlockPos().equals(pos)) {
             return new Outcome(false, "line of sight blocked by " + Observe.blockName(level.getBlockState(hit.getBlockPos())) + " at " + hit.getBlockPos().toShortString());
         }

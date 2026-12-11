@@ -385,7 +385,7 @@ public final class Bot {
     }
 
     static boolean seesBlock(ServerPlayer p, BlockPos pos) {
-        BlockHitResult hit = p.level().clip(new ClipContext(p.getEyePosition(), Vec3.atCenterOf(pos), ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, p));
+        BlockHitResult hit = p.level().clip(new ClipContext(p.getEyePosition(), Vec3.atCenterOf(pos), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p));
         return hit.getType() != HitResult.Type.BLOCK || hit.getBlockPos().equals(pos);
     }
 
