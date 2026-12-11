@@ -56,6 +56,7 @@ public final class ClientMod implements ClientModInitializer {
         } catch (Exception e) {
             McaMod.LOG.error("could not start the client bridge", e);
         }
+        LiveView.start();
         ClientTickEvents.END_CLIENT_TICK.register(c -> {
             try { bot.clientTick(); } catch (Throwable t) { McaMod.LOG.warn("agent tick failed", t); }
             autoConnect(c);

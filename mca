@@ -171,7 +171,7 @@ cmd_start() {
   say "Server is up on 127.0.0.1:25565 ($MC_VERSION). Map: http://localhost:8100"
   systemctl --user start "$CLIENT_UNIT"
   echo "starting $BOT_NAME's client..."; wait_client
-  say "$BOT_NAME is in the world. See what it sees: ./mca frame"
+  say "$BOT_NAME is in the world. Watch it live: http://${MCA_VIEW_ADDR:-127.0.0.1:8101}/"
 }
 
 cmd_stop() {
