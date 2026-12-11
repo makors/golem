@@ -1,9 +1,8 @@
--- Mine a straight 1x2 tunnel at the current level in direction DX,DZ (edit the constants at the top) until WANT cobblestone or LEN blocks. Uses move() not walkTo (walkTo was unreliable for stepping into just-dug spaces). Places cobble/dirt over holes in the floor, fails on nearby lava/water. Needs a pickaxe; doesn't switch when the pickaxe breaks (it then mines by hand). Good first-day stone gathering and the tunnel doubles as a shelter.
--- saved 2026-12-11 15:46
--- Mine a straight 1x2 tunnel in direction DX,DZ at the current level until WANT cobblestone or LEN blocks.
+-- Mine a straight 1x2 tunnel at the current level in direction DX,DZ (edit constants) until WANT cobblestone or LEN blocks. Uses move() not walkTo. Fills floor holes with dirt/cobble, fails near lava/water, prefers stone_pickaxe. Start position is read lazily on the first tick (self() can be nil at top level right after a reconnect). Works as night-time stone gathering from inside a sealed shelter: 9 blocks -> 8 cobble in ~20 s; wall the tunnel mouth off with 2 dirt afterwards.
+-- saved 2026-12-11 16:58
 local DX, DZ = 1, 0
-local WANT, LEN = 28, 30
-local start = self()
+local WANT, LEN = 16, 9
+local start
 local phase = "dig"
 local moveTicks = 0
 local fails = 0
@@ -15,8 +14,10 @@ local function danger(x,y,z)
 end
 onTick(function()
   local s = self()
+  if not s then return end
+  start = start or s
   if count("cobblestone") >= WANT then stop() done("cobblestone " .. count("cobblestone") .. " at " .. s.bx .. " " .. s.by .. " " .. s.bz) end
-  if math.abs(s.bx - start.bx) + math.abs(s.bz - start.bz) >= LEN then stop() done("tunnel length reached") end
+  if math.abs(s.bx - start.bx) + math.abs(s.bz - start.bz) >= LEN then stop() done("tunnel length reached, cobble " .. count("cobblestone")) end
   if busy() then return end
   local x, y, z = s.bx + DX, s.by, s.bz + DZ
   if phase == "move" then
@@ -30,7 +31,7 @@ onTick(function()
   end
   if fails > 5 then fail("stuck at " .. s.bx .. " " .. s.by .. " " .. s.bz) end
   if blockAt(x, y-1, z) == "air" then
-    if count("cobblestone") > 0 then place(x, y-1, z, "cobblestone") elseif count("dirt") > 0 then place(x, y-1, z, "dirt") end
+    if count("dirt") > 0 then place(x, y-1, z, "dirt") else place(x, y-1, z, "cobblestone") end
   end
   for _, yy in ipairs({y+1, y}) do
     local b = blockAt(x, yy, z)
@@ -45,5 +46,5 @@ onTick(function()
   end
   phase = "move"
 end)
+onMobNear(4, function(m) log("mob near: " .. m.type) end)
 onJobDone(function(kind, ok, reason) if not ok then fails = fails + 1; log(kind .. " failed: " .. tostring(reason)) end end)
-
