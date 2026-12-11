@@ -23,7 +23,18 @@ public final class Pathfinder {
     public static boolean passable(Level level, BlockPos p) {
         BlockState s = level.getBlockState(p);
         if (dangerous(s)) return false;
+        if (openable(s)) return true; // the walker opens it on the way
         return s.getCollisionShape(level, p).isEmpty();
+    }
+
+    /** A wooden door or a fence gate: a player opens it by hand (iron doors need redstone). */
+    public static boolean openable(BlockState s) {
+        return s.is(net.minecraft.tags.BlockTags.WOODEN_DOORS) || s.is(net.minecraft.tags.BlockTags.FENCE_GATES);
+    }
+
+    public static boolean closedOpenable(BlockState s) {
+        return openable(s) && s.hasProperty(net.minecraft.world.level.block.state.properties.BlockStateProperties.OPEN)
+                && !s.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.OPEN);
     }
 
     public static boolean dangerous(BlockState s) {

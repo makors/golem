@@ -16,6 +16,8 @@ public final class PathJob implements Job {
     private int index = 1;
     private int ticks, sinceProgress, replans;
     private double bestDist = Double.MAX_VALUE;
+    private BlockPos opened;   // a door or gate this walk opened, closed again once through
+    private int useCooldown;
 
     private PathJob(BlockPos goal, double range) { this.goal = goal; this.range = range; }
 
@@ -55,7 +57,14 @@ public final class PathJob implements Job {
 
     public Outcome tick(Bot bot, Player p) {
         Outcome o = step(bot, p);
-        if (o != null) bot.sneak(false);
+        if (o != null) {
+            bot.sneak(false);
+            if (opened != null && Pathfinder.openable(p.level().getBlockState(opened)) && !Pathfinder.closedOpenable(p.level().getBlockState(opened))
+                    && !p.blockPosition().equals(opened) && !p.blockPosition().equals(opened.below())
+                    && p.getEyePosition().distanceTo(Vec3.atCenterOf(opened)) < 4) {
+                try { bot.useOn(opened.getX(), opened.getY(), opened.getZ()); } catch (RuntimeException ignored) {}
+            }
+        }
         return o;
     }
 
@@ -101,6 +110,28 @@ public final class PathJob implements Job {
             if (++replans > 5) return new Outcome(false, "kept losing the path");
             plan(p);
             return null;
+        }
+        if (useCooldown > 0) useCooldown--;
+        // open a closed door or gate on the path; close it again behind us so mobs stay out
+        if (useCooldown == 0 && horiz < 2.5) {
+            for (BlockPos b : new BlockPos[]{node, node.above()}) {
+                if (Pathfinder.closedOpenable(p.level().getBlockState(b))) {
+                    bot.sneak(false);
+                    try { bot.useOn(b.getX(), b.getY(), b.getZ()); opened = b; } catch (RuntimeException ignored) {}
+                    useCooldown = 10;
+                    return null;
+                }
+            }
+        }
+        if (opened != null && useCooldown == 0) {
+            var st = p.level().getBlockState(opened);
+            boolean through = Vec3.atBottomCenterOf(opened).distanceTo(p.position()) > 1.6 && !p.blockPosition().equals(opened) && !p.blockPosition().equals(opened.below());
+            if (!Pathfinder.openable(st)) opened = null;
+            else if (through && !Pathfinder.closedOpenable(st) && p.getEyePosition().distanceTo(Vec3.atCenterOf(opened)) < 4) {
+                try { bot.useOn(opened.getX(), opened.getY(), opened.getZ()); } catch (RuntimeException ignored) {}
+                opened = null; useCooldown = 6;
+                return null;
+            }
         }
         float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
         bot.look(yaw, 0);

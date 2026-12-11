@@ -36,7 +36,7 @@ Underwater, `self().air` counts down from 300 (15 s; it is 300 whenever you can 
 
 | Function | Does |
 | --- | --- |
-| `walkTo(x, y, z [, range])` | start walking (A* path: steps, 1-block jumps, drops ≤ 3, swimming). Runs over many ticks; check `busy()` or `onJobDone`. Never digs or builds. Max 96 blocks per call. Returns `nil, reason` at once when no step gets closer. |
+| `walkTo(x, y, z [, range])` | start walking (A* path: steps, 1-block jumps, drops ≤ 3, swimming, through wooden doors and fence gates, which it opens and closes behind it; sneaks along cliff edges). Runs over many ticks; check `busy()` or `onJobDone`. Never digs or builds. Max 96 blocks per call. Returns `nil, reason` at once when no step gets closer. |
 | `walkNear(x, y, z)` | walk until that block is within reach and in view, then stop. Use this before `mine` or `useOn`. Fails at once if no such spot is reachable. |
 | `stop()` | stop walking/mining/using |
 | `move(forward, strafe)` | raw input, -1..1, held until changed or `stop()` |
