@@ -35,6 +35,8 @@ public class McaMod implements ModInitializer {
     public void onInitialize() {
         ServerLifecycleEvents.SERVER_STARTED.register(s -> {
             server = s;
+            Progress.init(s);
+            mainEvents.sink = Progress::onEvent;
             bot(MAIN);
             bridge = new Bridge(s, mainEvents);
             try {
@@ -43,9 +45,18 @@ public class McaMod implements ModInitializer {
                 LOG.error("could not start the bridge", e);
             }
             mainEvents.emit("server_started", "bot", MAIN);
+            // Fake players do not survive a restart: bring the agent back (at its saved position).
+            if (!"false".equals(env("MCA_AUTOSPAWN", "true"))) s.execute(() -> {
+                try { bot(MAIN).spawn(); } catch (Throwable t) { LOG.warn("autospawn failed", t); }
+            });
         });
         ServerLifecycleEvents.SERVER_STOPPING.register(s -> { if (bridge != null) bridge.stop(); });
         ServerTickEvents.END_SERVER_TICK.register(s -> {
+            if (s.getTickCount() % (20 * 60 * 5) == 0) {
+                Bot m = BOTS.get(MAIN);
+                ServerPlayer mp = m == null ? null : m.player();
+                if (mp != null && !mp.isDeadOrDying()) Progress.status(m, mp);
+            }
             for (Bot b : BOTS.values()) {
                 try { b.tick(); } catch (Throwable t) { LOG.warn("bot tick failed", t); }
             }

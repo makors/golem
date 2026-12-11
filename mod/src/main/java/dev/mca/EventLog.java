@@ -10,16 +10,25 @@ import java.util.Deque;
 public final class EventLog {
     private final Deque<JsonObject> events = new ArrayDeque<>();
     private long seq = 0;
+    /** Optional listener (the main bot's progress log). Called outside the lock. */
+    public volatile java.util.function.Consumer<JsonObject> sink;
 
-    public synchronized long emit(String type, JsonObject data) {
-        JsonObject e = data == null ? new JsonObject() : data.deepCopy();
-        e.addProperty("seq", ++seq);
-        e.addProperty("type", type);
-        e.addProperty("time", System.currentTimeMillis());
-        events.addLast(e);
-        while (events.size() > 2000) events.removeFirst();
-        notifyAll();
-        return seq;
+    public long emit(String type, JsonObject data) {
+        JsonObject e;
+        long s;
+        synchronized (this) {
+            e = data == null ? new JsonObject() : data.deepCopy();
+            e.addProperty("seq", ++seq);
+            e.addProperty("type", type);
+            e.addProperty("time", System.currentTimeMillis());
+            events.addLast(e);
+            while (events.size() > 2000) events.removeFirst();
+            notifyAll();
+            s = seq;
+        }
+        var k = sink;
+        if (k != null) try { k.accept(e); } catch (Throwable ignored) {}
+        return s;
     }
 
     public long emit(String type, String key, String value) {

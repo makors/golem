@@ -167,6 +167,7 @@ cmd_help() {
 ./mca run "<goal>"          start the agent with a goal (keeps running)
 ./mca halt                  stop the agent, keep the server up
 ./mca report                print the latest session report
+./mca mcp                   the MCP server (Claude Code runs this; see README)
 ./mca cmd <command>         run a server command, e.g. ./mca cmd tick freeze
 ./mca logs [server|agent]
 ./mca reset --yes           delete the world
@@ -176,6 +177,7 @@ EOF
 sub=${1:-help}; shift || true
 case "$sub" in
   setup|start|stop|status|cmd|logs|reset|help) "cmd_$sub" "$@" ;;
+  mcp) exec uv run --quiet --directory "$ROOT/agent" mca-mcp ;;   # stdio MCP server for Claude Code
   build) build_mod; echo "restart the server to load it: ./mca restart" ;;
   restart) systemctl --user restart "$UNIT"; echo "restarting..."; wait_ready; echo "up" ;;
   *) [[ -f "$ROOT/server/mca-$sub.sh" ]] && source "$ROOT/server/mca-$sub.sh" "$@" || { cmd_help; exit 1; } ;;

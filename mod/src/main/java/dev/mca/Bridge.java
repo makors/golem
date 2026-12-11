@@ -148,6 +148,15 @@ public final class Bridge {
                 return o;
             }
             case "/script/stop": return onServer(() -> { Bot bot = bot(b); bot.endScript("stopped", s(b, "why", "stopped by the agent")); return bot.control(); });
+            case "/note": { JsonObject e = new JsonObject(); e.addProperty("message", s(b, "message", "")); events.emit("note", e); return e; }
+            case "/script/log": return onServer(() -> {
+                Bot bot = bot(b);
+                JsonObject o = bot.control();
+                JsonArray log = new JsonArray();
+                if (bot.script != null) { for (String l : bot.script.logTail()) log.add(l); o.addProperty("ticks", bot.script.ticksRun); }
+                o.add("log", log);
+                return o;
+            });
             case "/replay": return onServer(() -> bot(b).replaySummary());
             case "/act": return act(b);
             case "/arena": return Arena.run(this, server, events, b);
@@ -160,6 +169,7 @@ public final class Bridge {
         String action = s(b, "action", "");
         long since = events.last();
         int[] budget = new int[1];
+        JsonObject invBefore = onServer(() -> { ServerPlayer p = bot(b).player(); return p == null ? new JsonObject() : Observe.inventory(p).getAsJsonObject("items"); });
         JsonElement result = onServer(() -> {
             Bot bot = bot(b);
             if (bot.owner != Bot.Owner.MANUAL) {
@@ -208,6 +218,15 @@ public final class Bridge {
         o.addProperty("ticks_advanced", advanced);
         JsonArray ev = events.since(since, 0);
         if (ev.size() > 0) o.add("events", ev);
+        JsonObject invAfter = onServer(() -> { ServerPlayer p = bot(b).player(); return p == null ? new JsonObject() : Observe.inventory(p).getAsJsonObject("items"); });
+        JsonObject diff = new JsonObject();
+        java.util.Set<String> keys = new java.util.TreeSet<>(invBefore.keySet());
+        keys.addAll(invAfter.keySet());
+        for (String k : keys) {
+            int d = (invAfter.has(k) ? invAfter.get(k).getAsInt() : 0) - (invBefore.has(k) ? invBefore.get(k).getAsInt() : 0);
+            if (d != 0) diff.addProperty(k, d);
+        }
+        o.add("inventory_change", diff);
         o.add("state", onServer(() -> {
             Bot bot = bot(b);
             ServerPlayer p = bot.player();

@@ -1,0 +1,99 @@
+# Script API (Lua)
+
+Scripts are Lua 5.2 (LuaJ), sandboxed: no `io`, `os`, `require`, `load`, `debug`, or Java access. A script registers event handlers at the top level; the mod calls them on the server thread, 20 times a second. Keep state in local variables and do **one step per tick**: a handler that loops for long is stopped when it exceeds the instruction budget (default 20,000 instructions per tick, 200,000 for the top level), and you get `budget` with the line number.
+
+A script ends when it calls `done(msg)` or `fail(msg)`, throws an error, exceeds its budget, the player dies, or it is stopped. Every end is reported with the reason, the message, and the last 40 log lines.
+
+Actions are the same ones a player has: reach is 4.5 blocks for blocks and 3 for entities, mining takes real time with the held tool, attacks have the real cooldown, crafting needs the ingredients (and a crafting table within reach for 3x3 recipes). Names are item/block ids without `minecraft:` (`oak_log`, `cobblestone`) or tags with `#` (`#logs`, `#planks`, `#swords`).
+
+Actions return a result (truthy) or `nil, "reason"`:
+
+```lua
+local ok, err = mine(10, 64, -3)
+if not ok then log("can't mine: " .. err) end
+```
+
+## Events
+
+| Function | Called |
+| --- | --- |
+| `onTick(fn())` | every tick |
+| `onHurt(fn(amount, source, attackerId))` | after the player takes damage |
+| `onMobNear(radius, fn(mob))` | when a hostile mob enters `radius` (≤ 32) |
+| `onInventoryFull(fn())` | when the last free slot fills |
+| `onJobDone(fn(kind, ok, reason))` | when `walkTo`, `mine` or `use` finishes (`kind` is `walk`, `mine`, `use`) |
+| `onDeath(fn())` | just before the script ends because the player died |
+| `after(ticks, fn())` / `every(ticks, fn())` | timers |
+
+## Movement and actions
+
+| Function | Does |
+| --- | --- |
+| `walkTo(x, y, z [, range])` | start walking (A* path: steps, 1-block jumps, drops ≤ 3, swimming). Runs over many ticks; check `busy()` or `onJobDone`. Never digs or builds. Max 96 blocks per call. |
+| `stop()` | stop walking/mining/using |
+| `move(forward, strafe)` | raw input, -1..1, held until changed or `stop()` |
+| `jump()`, `sneak(on)`, `sprint(on)` | |
+| `lookAt(x, y, z)`, `look(yaw, pitch)` | |
+| `attack(id or mob)` | one hit on an entity in reach (check `attackReady()` first for full damage) |
+| `mine(x, y, z)` | start breaking a block in reach and in line of sight; drops fall nearby, walk over them to pick up |
+| `place(x, y, z [, item])` | place a block from the inventory against a solid neighbour |
+| `use([item])` | use/eat/drink the held (or named) item; eating runs as a job |
+| `useOn(x, y, z)` | right-click a block (door, bed, button) |
+| `select(slot)` | hotbar slot 0-8 |
+| `equip(item)` | hold an item (moves it to the hotbar if needed) |
+| `craft(item [, count])` | craft by recipe from the inventory |
+| `toss(item [, count])` | drop items |
+| `openContainer(x, y, z)` | open a chest/barrel/furnace in reach; returns its slots |
+| `containerPut(item [, count, slot])` / `containerTake(item [, count, slot])` | move items (furnace slots: 0 input, 1 fuel, 2 output) |
+| `closeContainer()` | |
+| `chat(message)` | say something in chat (max once a second) |
+
+## Queries
+
+| Function | Returns |
+| --- | --- |
+| `self()` | `{x, y, z, bx, by, bz, health, food, saturation, yaw, pitch, held, onGround, inWater, light, air}` (`bx/by/bz` = block position of the feet) |
+| `state()` | the full observation (as the `observe` tool shows it) |
+| `inventory()` | `{item = count, ...}` |
+| `count(item)` | number of that item (or `#tag`) |
+| `blockAt(x, y, z)` | block name (`"air"`, `"stone"`, ...) |
+| `findBlocks(name, radius, max)` | nearest visible blocks: list of `{x, y, z, block, dist}` (radius ≤ 32; blocks fully hidden behind other blocks are not returned) |
+| `mobs([radius [, hostileOnly]])` | list of `{id, type, hostile, dist, x, y, z, health, in_reach}`, nearest first (default 16, hostile only) |
+| `items([radius])` | dropped items nearby, same shape plus `item` |
+| `time()` | `{day, time_of_day, phase, ticks_until_night, ticks_until_morning, raining}` (night is 13000-23000) |
+| `job()` / `busy()` | description of the current walk/mine/use job, or nil / whether one runs |
+| `attackReady()` | the attack cooldown is full |
+| `canReach(x, y, z)` | the block is within reach |
+| `standable(x, y, z)` | a player could stand with feet there |
+| `view([radius])` | top-down block slices around the player |
+
+## Control
+
+| Function | Does |
+| --- | --- |
+| `log(...)` (also `print`) | add a line to the log the agent reads |
+| `report(kind, msg)` | send an event without stopping (for example `report("low health", "...")`) |
+| `done(msg)` | end: success |
+| `fail(msg)` | end: failure, with a reason the agent can act on (for example `"stuck at 10 64 3"`) |
+
+## Example
+
+```lua
+-- Chop the nearest tree until there are 8 logs.
+local target
+onTick(function()
+  if count("#logs") >= 8 then done("have " .. count("#logs") .. " logs") end
+  if busy() then return end
+  if target and blockAt(target.x, target.y, target.z) ~= "air" then
+    if canReach(target.x, target.y, target.z) then mine(target.x, target.y, target.z)
+    else walkTo(target.x, target.y, target.z, 3) end
+    return
+  end
+  local logs = findBlocks("#logs", 24, 1)
+  if #logs == 0 then fail("no trees within 24 blocks") end
+  target = logs[1]
+end)
+onJobDone(function(kind, ok, reason)
+  if not ok then log(kind .. " failed: " .. reason); target = nil end
+end)
+```

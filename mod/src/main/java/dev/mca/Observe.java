@@ -226,7 +226,7 @@ public final class Observe {
         radius = Math.max(2, Math.min(radius, 12));
         BlockPos c = p.blockPosition();
         Map<String, Character> legend = new LinkedHashMap<>();
-        String alphabet = "#abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+        String alphabet = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
         JsonObject o = new JsonObject();
         o.addProperty("origin", c.toShortString());
         o.addProperty("note", "north is up, east is right; rows are z from " + (c.getZ() - radius) + " to " + (c.getZ() + radius) + ", columns x from " + (c.getX() - radius) + " to " + (c.getX() + radius));
