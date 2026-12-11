@@ -169,7 +169,7 @@ Everything else is free: the server, the client and the map all run on your mach
 
 **`./mca report` says there's no report.** Claude writes it before it stops. A session that hits Claude Code's turn limit or gets halted can end without one; the progress log in the same output still shows what happened.
 
-**Nothing is moving.** The world freezes whenever nobody drives the player, which is what you want while Claude thinks. `./mca status` shows `claude: active` while `./mca play` runs; if it says inactive, the session ended (see `./mca logs claude`).
+**Nothing is moving.** The world freezes whenever nobody drives the player, which is what you want while Claude thinks. `./mca status` shows `claude: playing: <goal>` while `./mca play` runs; if it says `not playing`, the session ended (see `./mca logs claude`).
 
 ## How it works
 
