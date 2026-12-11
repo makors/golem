@@ -256,10 +256,10 @@ cmd_frame() { # save what the agent sees right now
 
 cmd_timelapse() { # stitch the saved POV frames of one day into a video
   local day=${1:-$(date +%F)} out
-  [[ -d "$RUN/frames/$day" ]] || die "no frames for $day yet: frames are saved every 15 s only while the world runs (while a script plays), so let Claude play first"
+  [[ -d "$RUN/frames/$day" ]] || die "no frames for $day yet: frames are saved every 3 s of play (a script running or manual steps), so let Claude play first"
   out="$RUN/timelapse-$day.mp4"
   command -v ffmpeg >/dev/null || die "needs ffmpeg"
-  ffmpeg -loglevel error -y -framerate "${MCA_TIMELAPSE_FPS:-12}" -pattern_type glob -i "$RUN/frames/$day/*.jpg" \
+  ffmpeg -loglevel error -y -framerate "${MCA_TIMELAPSE_FPS:-24}" -pattern_type glob -i "$RUN/frames/$day/*.jpg" \
     -c:v libx264 -pix_fmt yuv420p "$out"
   echo "$out ($(ls "$RUN/frames/$day" | wc -l) frames)"
 }

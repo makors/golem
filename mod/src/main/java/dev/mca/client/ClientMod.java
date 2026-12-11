@@ -25,7 +25,7 @@ public final class ClientMod implements ClientModInitializer {
     static ClientBot bot;
     static Bridge bridge;
     static final EventLog EVENTS = new EventLog();
-    static long lastFrame, lastStatus;
+    static long lastFrame, lastStatus, lastFrameTicks = -1;
     static volatile boolean framing;
 
     /** LocalPlayerMixin: hold the player while the world is frozen and not stepping. */
@@ -97,12 +97,14 @@ public final class ClientMod implements ClientModInitializer {
             lastStatus = now;
             if (!p.isDeadOrDying()) Progress.status(bot, p);
         }
-        int every = Integer.parseInt(McaMod.env("MCA_FRAME_EVERY", "15"));
-        // Timelapse: only while the world runs (a frozen world means the model is thinking; nothing changes).
+        int every = Integer.parseInt(McaMod.env("MCA_FRAME_EVERY", "3"));
+        // Timelapse: a frame whenever the player has lived through game ticks since the last one, so scripts and
+        // manual steps are both in it, and the frozen stretches while the model thinks are not.
         boolean inGame = mc.screen == null || mc.screen instanceof net.minecraft.client.gui.screens.DeathScreen
                 || mc.screen instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
-        if (every > 0 && !framing && inGame && mc.getOverlay() == null && now - lastFrame > every * 1000L && bot.runsNormally()) {
+        if (every > 0 && !framing && inGame && mc.getOverlay() == null && now - lastFrame > every * 1000L && bot.ticks != lastFrameTicks) {
             lastFrame = now;
+            lastFrameTicks = bot.ticks;
             framing = true;
             Thread t = new Thread(() -> {
                 try {

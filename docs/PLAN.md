@@ -107,7 +107,7 @@ Claude plans with the world frozen, writes or picks a script (`skills/`), runs i
 - `./mca report`: the last session report Claude wrote, the progress log tail, deaths, scripts run, skills.
 - `run/agent-logs/progress.log`: one human line per event (`[day 2 21:40] DIED: Claude was shot by Skeleton at ...`).
 - BlueMap at http://localhost:8100.
-- `./mca frame`: what the agent sees now. `run/frames/<date>/`: a first-person frame every 15 s while the world runs; `./mca timelapse` makes an mp4.
+- `./mca frame`: what the agent sees now. `run/frames/<date>/`: a first-person frame every 3 s of play (scripts and manual steps; not while the world is frozen); `./mca timelapse` makes an mp4.
 
 ## Build order and status
 

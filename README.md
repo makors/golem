@@ -80,7 +80,7 @@ Or join the same world from your own Minecraft on that machine: **Multiplayer â†
 
 ```bash
 ./mca frame                    # one screenshot of what Claude sees, saved to run/frame.png
-./mca timelapse                # today's first-person frames as an mp4 (one every 15 s while the world runs)
+./mca timelapse                # today's first-person frames as an mp4 (one frame every 3 s of play, frozen thinking time left out)
 ```
 
 The world freezes while Claude thinks, so the picture may sit still for a bit. It moves again as soon as a script runs.
@@ -111,7 +111,7 @@ Lessons: water kills. Any mining or ore script must skip blocks next to water an
 | --- | --- |
 | `./mca report` | the last report Claude wrote, plus the progress log and counts |
 | http://localhost:8100 | BlueMap: a 3D map of everything that was loaded |
-| `run/frames/<date>/` | first-person screenshots, one every 15 s while the world runs |
+| `run/frames/<date>/` | first-person screenshots, one every 3 s of play |
 | `skills/` | scripts that worked, with notes on when to use them |
 | `./mca logs progress` | one line per thing that happened, live |
 | `./mca logs claude` | what Claude is saying and which tools it calls, live, during `./mca play` |
