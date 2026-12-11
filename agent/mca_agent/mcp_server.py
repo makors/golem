@@ -293,7 +293,7 @@ async def _wait_script(wait_seconds: float) -> dict:
 
 
 @mcp.tool()
-async def run_script(name: str, source: str, wait_seconds: float = 30, budget: int = 20000) -> list | str:
+async def run_script(name: str, source: str, wait_seconds: float = 30, budget: int = 20000) -> list:
     """Start a Lua script (see script_api) that controls the player every tick, replacing any running script and ending manual control. Then wait up to wait_seconds (at most 60: you always get a check-in with a frame within a minute) for it to end. Returns the end reason (done/fail/error/budget/died), message, log and state, or 'still running', plus what the player sees."""
     try:
         await _events_since_last(0)
@@ -302,7 +302,7 @@ async def run_script(name: str, source: str, wait_seconds: float = 30, budget: i
         res["started"] = r.get("started")
         return await _with_frame(res)
     except BridgeError as e:
-        return err(e)
+        return [err(e)]
 
 
 async def _with_frame(res: dict) -> list:
@@ -311,12 +311,12 @@ async def _with_frame(res: dict) -> list:
 
 
 @mcp.tool()
-async def wait_for_script(wait_seconds: float = 60) -> list | str:
+async def wait_for_script(wait_seconds: float = 60) -> list:
     """Wait (at most 60 s, then you get a check-in) for the running script to end. Returns its result, or its recent log and the state if it is still running, plus what the player sees."""
     try:
         return await _with_frame(await _wait_script(wait_seconds))
     except BridgeError as e:
-        return err(e)
+        return [err(e)]
 
 
 @mcp.tool()
@@ -400,12 +400,12 @@ async def save_skill(name: str, description: str, source: str) -> str:
 
 
 @mcp.tool()
-async def run_skill(name: str, wait_seconds: float = 30) -> list | str:
+async def run_skill(name: str, wait_seconds: float = 30) -> list:
     """Run a saved skill as the current script (same as run_script with the skill's source)."""
     try:
         src = _skill_path(name).read_text()
     except (BridgeError, FileNotFoundError) as e:
-        return err(e)
+        return [err(e)]
     return await run_script(name, src, wait_seconds)
 
 

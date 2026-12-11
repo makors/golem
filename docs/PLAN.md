@@ -8,6 +8,8 @@ An agent that plays a normal survival Minecraft Java world for hours without a h
 
 Goal ladder: survive night 1, stone tools, iron tools, a base, a farm, the Nether, the End.
 
+North star: a speedrun. Once it can beat the game at all, the measure becomes game ticks from spawn to the dragon kill (in-game time: the world is frozen while Claude thinks, the same way paused time doesn't count in IGT-timed runs), reported with real hours, pauses and cost. Planning is Claude's job (routes, when to enter the Nether); execution is the Lua skills' job (portal builds, blaze and dragon fights at full game speed), so getting faster means sharper skills. Next to build: splits from advancements (Stone Age, Acquire Hardware, We Need to Go Deeper, A Terrible Fortress, Into Fire, Eye Spy, The End?, Free the End) recorded as game ticks per run, shown in `./mca report` next to the best run, so Claude can see which skill costs the most time. Practice on a set seed first, then random seeds.
+
 ## Constraints
 
 - **Own server only.** Public servers ban bots. The server runs on this machine, bound to 127.0.0.1.
