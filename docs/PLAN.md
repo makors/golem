@@ -1,173 +1,131 @@
 # Plan
 
-This is the design for minecraft-agent, written for whoever (human or agent) picks this up with no other context. Nothing here is built yet. When a decision below changes, update this file in the same commit.
+The design of minecraft-agent, for whoever (human or agent) picks this up with no other context. When a decision here changes, update this file in the same commit.
 
 ## Goal
 
 An agent that plays a normal survival Minecraft Java world for hours without a human, so the user can leave it running and come back to a result: things built, progress made, and a short report of what worked and what did not.
 
-Long-term goal ladder, in order:
-
-1. Survive night 1
-2. Stone tools
-3. Iron tools
-4. A base
-5. A farm
-6. The Nether
-7. The End / Ender Dragon
+Goal ladder: survive night 1, stone tools, iron tools, a base, a farm, the Nether, the End.
 
 ## Constraints
 
-- **Own server only.** Hypixel and other public servers ban bots. We run a server on this machine ("agency", a NixOS laptop meant for long-running agents).
-- **The user owns Minecraft Java Edition.** A server needs no client license, but the user can join the world with their own client to watch.
-- **Play by the real rules.** The agent can only do what a player can do: no `/give`, no teleporting, no creative mode in the survival world. Admin commands are for the harness (time control, arena setup), never for the agent's progress.
-- **No Mineflayer.** It re-implements the client protocol, so its physics, reach and inventory rules drift from the real game. The agent instead controls a server-side fake player.
+- **Own server only.** Public servers ban bots. The server runs on this machine, bound to 127.0.0.1.
+- **The body is a real Minecraft Java client.** The agent sees the client's first-person view and acts with what a player has: movement keys, mouse look, left and right click on whatever is under the crosshair, hotbar keys, clicks in inventory, crafting and container screens, chat.
+- **Play by the real rules.** No `/give`, no teleporting, no creative. Admin power is only for the harness (time control, the arena), never for progress.
+- **No Mineflayer.** It re-implements the client protocol, so physics, reach and inventory rules drift from the real game. We run the real client instead.
+- **Accounts.** Development and the default setup use an offline-mode server on localhost with an offline client (no Microsoft login, no credentials anywhere). Logging the client in with the user's Microsoft account (online mode) is possible with portablemc's `--auth`, but only with the user's explicit go-ahead; it is not wired into `./mca` yet.
 
 ## Architecture
 
 ```
-┌──────────────────────────┐   script + goal    ┌───────────────────────────────────────┐
-│ agent/  (LLM loop)       │ ─────────────────▶ │ Fabric server                         │
-│ Claude: plans, writes    │                    │  mod/                                 │
-│ and fixes scripts        │ ◀───────────────── │   fake player (Carpet-style)          │
-│ skills/ library          │  events, log,      │   script sandbox (GraalJS or LuaJ)    │
-└──────────────────────────┘  observation,      │   event API, per-tick budget          │
-            │                 death replay      │   /tick freeze|step|rate              │
-            ▼                                   └───────────────────────────────────────┘
-   progress log, report                                   │
-                                                          ▼
-                                             BlueMap, screenshots, timelapse
+Claude Code ──MCP (stdio)──▶ ./mca mcp  (agent/, Python)
+                                │  HTTP 127.0.0.1:25581            HTTP 127.0.0.1:25580
+                                ▼                                    ▼
+          ┌────────────────────────────────────┐   game   ┌──────────────────────────────────┐
+          │ Minecraft client (Fabric 1.21.11)  │ protocol │ Fabric server (offline, local)   │
+          │  under Xvfb, launched by portablemc│ ───────▶ │  mod (server side):              │
+          │  mod (client side):                │          │   time control for the agent's   │
+          │   ClientBot: keys, mouse, clicks   │ ◀─────── │   player (freeze/step packets)   │
+          │   Lua scripts, jobs, pathfinder    │          │   arena tests with a fake player │
+          │   frames (/frame), timelapse       │          │  Carpet (fake player), BlueMap   │
+          └────────────────────────────────────┘          └──────────────────────────────────┘
+                     │                                                 │
+            run/agent-logs (progress), run/frames            BlueMap http://localhost:8100
 ```
 
-### Server and fake player
+One mod jar (`mod/`) runs on both sides. Shared code: the `Bot` base (who controls the body, the running script, jobs, replay buffer), the Lua sandbox, the pathfinder, observation. `ClientBot` is the real body. `FakeBot` (a Carpet fake player) is kept only for arena tests: no rendering, fast, away from the real world. `MCA_BODY=fake` on the server still runs a fake-player body without a client, for headless experiments.
 
-- A Fabric dedicated server on agency.
-- The agent's body is a server-side fake player: a `ServerPlayerEntity` with no network client, the same technique as Carpet's `/player` command (`EntityPlayerMPFake`). It goes through the server's own movement, collision, reach, mining speed, damage and inventory code, so whatever works for it works for a real player.
-- Either depend on Carpet and drive its fake player, or copy the technique into our own mod. Start with whichever is faster to get moving; see open questions.
+### The body: how actions map to the client
+
+| Action | What the client does |
+| --- | --- |
+| walk, move, jump, sneak, sprint | `AgentInput` replaces `KeyboardInput` on the local player, so movement is real client input and real client physics |
+| look | sets yaw/pitch like the mouse does |
+| attack | aims at the entity, re-picks the crosshair, `MultiPlayerGameMode.attack` only if the crosshair is on that entity |
+| mine | crosshair on the block, `startDestroyBlock` then `continueDestroyBlock` every tick (holding left click) |
+| place, use on block | crosshair on the face, `useItemOn` with that hit (right click) |
+| use item (eat) | `useItem` and hold right click until done (a mixin keeps vanilla from releasing it, since no key is physically down) |
+| craft | open the crafting table (or use the inventory grid), click the recipe in the recipe book (`handlePlaceRecipe`), shift-click the result |
+| containers | right-click to open, then real slot clicks: shift-click, or pick up and place one at a time for exact counts |
+| select, equip, drop | hotbar key; swap into the hotbar like pressing a number key over the item; throw from the slot |
+| chat | `sendChat` |
 
 ### Time control
 
-- `/tick freeze`, `/tick step <n>`, `/tick rate <r>` (vanilla since Java 1.20.3).
-- The world runs at normal speed while a script is in control. It freezes only while the LLM is deciding, so a slow model call never gets the agent killed.
-- `/tick rate` above 20 can speed up boring stretches (waiting for crops, smelting) if the server keeps up.
+`/tick freeze` stops the world but not players: a frozen client would keep walking and sending moves. The design:
 
-### Two layers
+- The client mod asks the server mod to freeze, unfreeze or step with a small custom packet (`minecraft-agent:time`). The server only accepts it from the agent's own player, so the agent needs no op rights and no commands.
+- The client holds its own player whenever the world is frozen and not stepping (a mixin cancels `LocalPlayer.tick`): no movement, no input, no packets.
+- A step of N ticks: the server runs N ticks and tells the client; the client's tick-rate manager counts the same N, and the player ticks exactly while it does. So stepping moves the world and the player together.
+- Policy: frozen while nobody controls the player (the model is thinking), running while a script runs, and in manual control either frozen and stepped per action (`frozen_step`, default) or running (`realtime`).
 
-| Layer | Who | Speed | Job |
+Limits (measured or known):
+- Server and client are not in lock-step within a step. Both run at 20 ticks/s, the client starts its N ticks when the server's step message arrives (same machine, a few ms), so the player and the mobs can be off by about a tick. Nothing in testing depended on that.
+- Rendering does not freeze: the frozen frame keeps being drawn (it just does not change).
+- The client still runs its own non-player bits while frozen (particles, animations of the hand).
+
+### Observation
+
+- First-person frames from the client framebuffer (640x360 by default, HUD included), returned with every manual action and by `see`.
+- Exact state as JSON: position, health, food, time, inventory and hotbar, what the crosshair is on, nearby mobs, visible block types (only blocks with an exposed face: no x-ray).
+- Extra views kept from the first design: the top-down ASCII map (`view_map`), `find_blocks`, BlueMap.
+
+### Headless client
+
+- The client runs under Xvfb (`server/client.sh` starts one unless `MCA_DISPLAY` points at a real display, e.g. a virtual desktop you can watch).
+- No GPU needed: Mesa's llvmpipe gives OpenGL 4.6 core, which 1.21.11 needs. On agency (12 cores, no usable GPU: the NVIDIA kernel module and driver do not match until a reboot) the client renders 640x360 at 27 to 30 FPS (capped at 30), using about 3.5 cores; the game ticks at 20/s regardless of FPS. The server uses about 2 cores while the world runs.
+- Client options come from `server/client-options.txt` (render distance 6, fast graphics, no clouds, no sound, no onboarding screens).
+
+### Launcher: portablemc
+
+We use portablemc (5.0.6, `uvx portablemc`), not HeadlessMC or Prism:
+- It is one command that installs and launches Fabric for a given game and loader version, offline by default, with a Microsoft login available later (`--auth`), and it needs nothing installed besides `uv`, which the agent already uses.
+- It installs the whole client (about 650 MB) in seconds and verifies every file's hash.
+- Prism's CLI can only launch an instance that was set up in its GUI (Qt), which does not fit a headless setup script.
+- HeadlessMC would work too (and can run without rendering), but we want rendering for the first-person view, and it adds a second Java launcher process to manage.
+
+## Two ways to act, one body
+
+| | Who | Speed | When |
 | --- | --- | --- | --- |
-| Planner | Claude, in `agent/` | Seconds to minutes per decision; game frozen meanwhile | Chooses the next goal, writes or picks a script, reads results, fixes scripts, maintains the skill library and the progress log |
-| Scripts | Sandboxed code inside `mod/` | Every tick, 20/s | Moment-to-moment play: walking, looking, mining, fighting, placing, eating; reports back when done or in trouble |
+| Scripts | Lua in the client mod, every tick | 20/s, world running | anything longer than a few actions, anything that must react to mobs |
+| Manual control | Claude, one tool call per action | world frozen and stepped per action | one-off tasks, debugging a stuck script, emergencies |
 
-The LLM never acts tick by tick. It writes a program, the program plays, and the LLM reads what happened.
+Exactly one controller owns the body (`none`, `script`, `manual`). Taking control pauses (or stops) the script; releasing it resumes the script. When nobody controls the body, the first manual action takes control implicitly.
 
-## Script API (sketch)
+Lua sandbox (LuaJ): no io, os, require, load, debug or Java access; an instruction budget per tick (20,000; 200,000 for the top level) enforced by a debug hook that throws an `Error` that `pcall` cannot catch; `string.rep` is capped. A script that logs the same line 100 times in a row produces a `stuck` report, which wakes Claude.
 
-Language is open (GraalJS or LuaJ). JS-flavored sketch:
+## Feedback loop and skills
 
-```js
-// Events
-onTick(() => { ... })                    // every tick
-onHurt((source, amount) => { ... })
-onMobNear(radius, mob => { ... })        // fires when a mob enters radius
-onInventoryFull(() => { ... })
-onDeath(() => { ... })                   // last chance to log before the run ends
+Claude plans with the world frozen, writes or picks a script (`skills/`), runs it, reads the result (done, fail, error with line, budget, died with a replay of the last 10 seconds), fixes it, and saves scripts that work with a description. Combat scripts are tested in the arena first: a sealed, lit room at x=30000 z=30000 with a headless test player and spawned mobs; the real player is made invulnerable while the arena runs.
 
-// Actions: only things a player can do, at player speed
-moveTo(x, y, z)          // pathfinding toward a point; one step per tick
-move(forward, strafe)    // raw input
-jump(); sneak(on); sprint(on)
-lookAt(x, y, z)
-attack(entity)           // respects reach and attack cooldown
-mine(x, y, z)            // holds left click until broken; real break time
-place(x, y, z, face)     // from the held item
-useItem()                // eat, drink, bow, bucket...
-select(slot)
-craft(recipeId, count)   // needs a crafting table in reach for 3x3 recipes
+## Coming back
 
-// Queries
-self()            // position, health, food, xp, held item, effects
-inventory()
-blockAt(x, y, z)
-nearbyEntities(r)
-time()            // day time, so a script can head home at dusk
+- `./mca report`: the last session report Claude wrote, the progress log tail, deaths, scripts run, skills.
+- `run/agent-logs/progress.log`: one human line per event (`[day 2 21:40] DIED: Claude was shot by Skeleton at ...`).
+- BlueMap at http://localhost:8100.
+- `./mca frame`: what the agent sees now. `run/frames/<date>/`: a first-person frame every 15 s while the world runs; `./mca timelapse` makes an mp4.
 
-// Control
-report(kind, msg)  // "done", "stuck", "low health", or anything else
-log(msg)           // goes into the short log sent back to the LLM
-stop()
-```
+## Build order and status
 
-Sandbox rules:
+1. Fabric server + fake player + `/tick`, as a service. **Done.**
+2. Mod with the Lua sandbox, event API, per-tick budget; a script fights a zombie; a runaway loop is stopped and reported. **Done** (on the fake player first, then again on the real client).
+3. Claude Code loop (MCP + `./mca play`): write a script, run, read, fix, save skills; survive night 1 in a fresh world. **Done on the fake-player body** (playtest 1: no deaths, 5 skills saved). On the real client: see below.
+4. Come-back features: BlueMap, progress log, report, POV frames and timelapse. **Built.**
+5. Real client as the body (this design). **Built and tested by hand:** joining, frozen-step movement, mining, crafting 2x2 and 3x3 through the recipe book, placing, fighting, death and respawn, scripts, budget kills, frames through MCP.
+6. Playtests on the real client: stuck script, manual takeover and hand-back; unattended night 1 with `./mca play`.
 
-- No file, network, thread or Java class access. Only the API above.
-- An instruction budget per tick. A script that exceeds it, loops forever or throws is stopped by the mod, and the error (with line number) goes back to the LLM.
-- One script controls the player at a time. Scripts can call skills from the library.
+## Decisions
 
-## Feedback loop
-
-1. **Observe.** The mod gives the LLM an observation: position, health, food, inventory, time of day, nearby blocks and entities, the current goal, recent events. The format is open (see below); it must be compact and text-first.
-2. **Plan.** The world freezes. The LLM picks the next sub-goal on the ladder and writes a new script or chooses one from `skills/`.
-3. **Run.** The world unfreezes and the script runs until it reports, errors, dies, or hits a time limit.
-4. **Report.** The mod sends back an event (`done`, `stuck`, `low health`, `died`, `error at line N`), the script's log, and for a death, a replay of the last few seconds (positions, health, attackers, actions per tick).
-5. **Fix or keep.** The LLM reads the result. A failed script gets a new version. A script that keeps working goes into `skills/` with a note on what it does and when it failed before (`fight_zombie`, `strip_mine`, `wheat_farm`). Skills improve over time; old versions are kept so regressions can be seen.
-
-### Arena
-
-A separate test world (or a far-away walled area) where the harness spawns mobs and the agent tests a combat script before trusting it in the real world. Admin commands are allowed here, since nothing done in the arena counts as progress.
-
-### Coming back
-
-What the user sees after hours away:
-
-- **BlueMap**: a 3D web map of the world, served locally.
-- **Screenshots and a timelapse**: periodic captures (from BlueMap renders or a spectator client).
-- **Progress log**: one line per significant event, in `agent/` output.
-- **Report**: short, plain text. What it built, what failed, what it learned, which skills changed.
-
-## Build order
-
-Each step has a "done" test. Do not start a step before the previous one is done.
-
-### 1. Fabric server + fake player + `/tick`
-
-- Java and a Fabric server running on agency, set up the NixOS way (see `/etc/nixos/AGENTS.md` before changing the system).
-- A fake player can be spawned and moved, from the server console.
-- `/tick freeze`, `/tick step` and `/tick rate` work.
-
-**Done when:** from a shell script, you can start the server, spawn the fake player, make it walk ten blocks and break a block, freeze the world, step 20 ticks, and the user can join with their own client and watch it happen.
-
-### 2. Mod with script sandbox and a small event API
-
-- A Fabric mod in `mod/` that loads a script, runs it every tick in the sandbox, and exposes a first slice of the API: `onTick`, `onHurt`, `onMobNear`, `moveTo`, `lookAt`, `attack`, `mine`, `self`, `report`, `log`.
-- Per-tick instruction budget; bad scripts are stopped and their error reported.
-- A way for an outside process to send a script and receive events (socket, HTTP, or files; pick the simplest).
-
-**Done when:** a hand-written script makes the fake player find and kill a zombie, and reports `done`; a script with an infinite loop is stopped without hurting the server and reports `error at line N`.
-
-### 3. LLM loop: one script, run, read, fix
-
-- `agent/` sends an observation and a goal to Claude, gets a script back, runs it, reads the result, and asks for a fix when it fails.
-- First goal: "kill zombies and survive the night."
-
-**Done when:** starting from a fresh spawn at dusk, the loop runs unattended until morning, and the agent is alive at sunrise, or the log shows it died, read the replay, and wrote a changed script for the next night.
-
-### After that
-
-Skill library, arena, death replays, BlueMap, timelapse, report, then climb the goal ladder.
-
-## Decisions (made while building)
-
-- **Minecraft 1.21.11, Fabric 0.20.1, Carpet 1.4.194, Fabric API 0.141.7, BlueMap 5.16.** 26.x existed, but 1.21.11 is the last version with Mojang mappings in Loom's usual setup and has matching builds of every mod we use. Pinned with checksums in `server/versions.env`.
-- **LuaJ, not GraalJS.** LuaJ is one 1 MB pure-Java jar that loads cleanly inside Fabric's class loader; GraalJS is ~30 MB of polyglot jars with class-loader and native-image concerns. LuaJ gives an exact instruction budget through its debug hook (we count every 100 instructions and throw a `java.lang.Error`, which `pcall` cannot catch), and its sandbox is just "don't load io/os/luajava, remove load/require/debug". Claude writes Lua well. Coroutines are not offered (LuaJ runs them on Java threads, and Minecraft code must stay on the server thread), so scripts are event handlers with state in variables.
-- **Carpet's fake player** (`EntityPlayerMPFake`) is the body; its action pack does look/move/jump. Mining, attacking, placing, using and crafting are implemented in our mod on top of the real `ServerPlayerGameMode`/`Player` methods, with reach and line-of-sight checks, so the server's own rules apply.
-- **One controller at a time** (`none` / `script` / `manual`). Manual actions are rejected unless Claude called `take_control`; taking control pauses (or stops) the script; `release_control` resumes it. Starting a script ends manual control.
-- **Time:** the world is frozen whenever nobody controls the player, runs in real time while a script runs, and in manual control is frozen and stepped per action (`frozen_step`, default) or keeps running (`realtime`).
-- **Claude Code is the client.** The interface is an MCP server (`./mca mcp`, Python, `mcp` SDK 2.x) that talks to the mod's HTTP bridge on 127.0.0.1:25580. No API key needed beyond the user's Claude Code login. `./mca play` runs Claude Code headless (`claude -p ... --continue`) in a user service for unattended runs.
-- **Arena:** a sealed, lit stone room at x=30000 z=30000 in the same world, with a separate test fake player; the main player is made invulnerable while the arena runs because the world has to run too.
-- **Observation:** JSON state (position, vitals, time, inventory, mobs, visible block types with counts and nearest positions) plus a top-down ASCII map on request. Only blocks with an exposed face are reported (no x-ray).
+- **Minecraft 1.21.11, Fabric 0.20.1, Fabric API 0.141.7, Carpet 1.4.194, BlueMap 5.16.** 26.x existed, but 1.21.11 is the last version with Mojang mappings in Loom's usual setup and has builds of every mod we use. Pinned with checksums in `server/versions.env`. Loom needs JDK 25 to build; the game runs on Java 21.
+- **LuaJ, not GraalJS.** One 1 MB pure-Java jar that loads cleanly in Fabric's class loader; an exact instruction budget through the debug hook; a sandbox that is "don't load these libraries". GraalJS is about 30 MB of polyglot jars with class-loader concerns. No coroutines (LuaJ runs them on threads; game code must stay on the game thread), so scripts are event handlers with state in variables.
+- **Claude Code is the client.** The interface is an MCP server (`./mca mcp`). No API key beyond the user's Claude Code login. `./mca play` runs Claude Code headless (`claude -p ... --continue`) in a user service.
+- **Offline mode on 127.0.0.1** so no account or credential is needed and nothing is exposed.
 
 ## Open questions
 
-- Memory per script: the instruction budget stops runaway loops, but a script can still allocate a lot of memory within its budget. `string.rep` is capped; large tables are not.
-- Hostile-mob perception ignores line of sight (a player would hear them, mostly).
-- Better building tools (place a list of blocks) would help shelters.
+- Memory per script: the budget stops loops, but a script can still build large tables.
+- Hostile-mob perception ignores line of sight (a player would hear them).
+- Building helpers (place a list of blocks) would make shelters faster.
+- Online mode with the user's account, so the user can join from their own machine with their own client (needs their go-ahead and a decision on exposing the port beyond localhost).
