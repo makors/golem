@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#14171c">
+  <meta name="description" content="Give your coding agent a player in Minecraft Java Edition. Watch it play survival, write Lua skills, or join it in the same world.">
+  <title>Golem — Give your AI agent a body in Minecraft</title>
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+  <style>
+    :root {
+      color-scheme: dark;
+      --ink: #f1f4eb;
+      --mint: #98efbb;
+      --muted: #b4c1bf;
+      --mono: ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0 auto;
+      max-width: 1200px;
+      padding: 0 clamp(18px, 4vw, 48px) 3rem;
+      background: #14171c;
+      color: var(--ink);
+      font: 1rem/1.55 system-ui, sans-serif;
+    }
+    header, nav, a, .brand { display: flex; align-items: center; }
+    header { justify-content: space-between; height: clamp(64px, 7vw, 84px); }
+    .brand { gap: 8px; }
+    nav { gap: clamp(16px, 3vw, 34px); }
+    a { color: inherit; text-underline-offset: 4px; }
+    nav a { min-height: 44px; gap: 6px; font-weight: 600; font-size: .9375rem; text-decoration: none; }
+    a:hover, a:focus-visible { color: var(--mint); text-decoration: underline; }
+    :focus-visible { outline: 2px solid var(--mint); outline-offset: 4px; }
+    main { text-align: center; }
+    .valley {
+      display: block;
+      width: 100%;
+      height: auto;
+      border-radius: 12px;
+      image-rendering: pixelated;
+    }
+    h1 {
+      margin: clamp(28px, 3.5vw, 48px) auto 14px;
+      font-size: clamp(2rem, 4.1vw, 3.125rem);
+      letter-spacing: -.045em;
+      line-height: 1.1;
+      text-wrap: balance;
+    }
+    h1 span { color: var(--mint); }
+    p { margin: 0 auto; color: var(--muted); text-wrap: pretty; }
+    .intro { text-wrap: balance; max-width: 62ch; font-size: clamp(1rem, 1.6vw, 1.125rem); }
+    section { margin: 2rem auto 0; max-width: 46rem; }
+    h2 { margin: 0 0 12px; font: 600 .8125rem/1.5 var(--mono); letter-spacing: .09em; text-transform: uppercase; }
+    .prompt {
+      display: flex;
+      gap: 12px;
+      align-items: baseline;
+      justify-content: center;
+      padding: 18px;
+      background: #1c2927;
+      border: 1px solid #39584b;
+      border-radius: 8px;
+      text-align: left;
+    }
+    .prompt::before { content: "›"; color: var(--mint); font: bold 1.25rem/1 var(--mono); }
+    code {
+      font: .9375rem/1.6 var(--mono);
+      overflow-wrap: anywhere;
+      -webkit-user-select: all;
+      user-select: all;
+    }
+    ::selection { background: var(--mint); color: #14171c; }
+    .requirements { margin-top: 14px; font-size: .875rem; }
+    .requirements a { display: inline; white-space: nowrap; }
+    @media (max-width: 640px) {
+      .valley {
+        width: calc(100% + 8vw);
+        margin-inline: -4vw;
+        height: 49vw;
+        object-fit: cover;
+        border-radius: 0;
+      }
+      .intro { max-width: 38ch; }
+      .prompt { padding: 14px; gap: 8px; }
+      .requirements a { display: block; padding: 8px; }
+    }
+    @media (max-width: 450px) {
+      .valley { width: calc(100% + 36px); margin-inline: -18px; }
+      .brand img:last-child { width: 68px; height: auto; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <img src="docs/logo.svg" width="30" height="30" alt="">
+      <img src="assets/golem/wordmark.svg" width="84" height="24" alt="Golem">
+    </div>
+    <nav aria-label="Project">
+      <a href="https://github.com/makors/golem/blob/main/docs/guide.md">Docs</a>
+      <a href="https://github.com/makors/golem">GitHub
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+          <path d="M3 13 13 3M4 3h9v9"/>
+        </svg>
+      </a>
+    </nav>
+  </header>
+  <main>
+    <img class="valley" src="docs/hero.png" width="1920" height="720" alt="Golem above a pixel-art valley at dawn, with a player holding a lantern.">
+    <h1>Give your AI agent a body in <span>Minecraft.</span></h1>
+    <p class="intro">Your coding agent plays survival in a local world. It writes Lua scripts as it plays and saves the ones that work as reusable skills.</p>
+    <section aria-labelledby="start">
+      <h2 id="start">Paste this into your agent</h2>
+      <div class="prompt">
+        <code>Set up https://github.com/makors/golem and build a cabin by the water.</code>
+      </div>
+      <p class="requirements">Requires Linux and Minecraft Java Edition.
+        <a href="https://github.com/makors/golem/blob/main/docs/guide.md#what-you-need">Check requirements</a>
+      </p>
+    </section>
+  </main>
+</body>
+</html>
