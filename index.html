@@ -52,25 +52,126 @@
     .hint { margin:17px auto 0;justify-content:center;color:var(--muted);font-size:13px }
     .hint a { text-decoration:underline;text-underline-offset:3px;text-decoration-color:#6d8489 }
     .hint svg { width:14px }
-    .showcase { margin:clamp(72px,8vw,120px) auto;display:grid;grid-template-columns: .8fr 1.2fr;gap:7%;align-items:center }
-    .eyebrow { font:600 12px var(--mono);letter-spacing:.15em;text-transform:uppercase;color:var(--mint) }
-    .showcase h2 { font-size:clamp(30px,3vw,48px);letter-spacing:-.055em;line-height:1.15;margin:10px 0 26px }
-    .feature { width:100%;text-align:left;border-top:1px solid var(--edge);padding:18px 0;gap:15px;align-items:flex-start;color:var(--muted);font-weight:600;font-size:18px;letter-spacing:-.025em }
-    .feature svg { margin-top:5px;width:20px;height:20px }
-    .feature[aria-pressed=true] { color:var(--ink) }
-    .feature[aria-pressed=true] svg { color:var(--mint) }
-    .feature small { display:block;font-size:15px;font-weight:400;color:var(--muted);margin-top:7px;letter-spacing:0 }
-    .feature[aria-pressed=false] small { display:none }
-    figure { margin:0;border:1px solid #304149;background:#101d25;border-radius:15px;overflow:hidden }
-    figure img { display:block;width:100%;aspect-ratio:16/9;object-fit:cover }
-    figcaption { padding:15px 20px;font-size:14px;color:#c5d2d2 }
-    footer { border-top:1px solid var(--edge);padding:26px 0 38px;color:var(--muted);font-size:14px }
+    /* Session viewer */
+    .story { --space:clamp(78px,9vw,138px);overflow:clip }
+    .chapter { margin-block:var(--space) }
+    .kicker { font:600 12px/1.5 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--mint);display:flex;gap:10px;align-items:center }
+    .kicker:before { content:"";width:8px;height:8px;background:currentColor;box-shadow:4px 4px 0 #74cdad40;margin-right:3px }
+    .story h2 { font-size:clamp(38px,4.7vw,68px);font-weight:600;line-height:1.04;letter-spacing:-.064em;margin:18px 0;text-wrap:balance }
+    .story p { text-wrap:pretty }
+    .lead { max-width:54ch;color:var(--muted);font-size:clamp(16px,1.4vw,19px);line-height:1.6 }
+    .section-head { display:flex;justify-content:space-between;align-items:end;gap:40px;margin-bottom:40px }
+    .section-head h2 { margin-bottom:0 }
+    .section-head .lead { max-width:39ch }
+    .replay { display:grid;grid-template-columns:1.8fr 1fr;align-items:stretch;position:relative;background:#0d1920;border-radius:22px;box-shadow:0 0 0 1px #2a3a42,0 30px 80px #0004 }
+    .replay:before { content:"";position:absolute;inset:-70px;z-index:-1;background:radial-gradient(ellipse closest-side,#306e6966,transparent) }
+    .screen { position:relative;display:grid;align-items:center;background:#02070a;border-radius:22px 0 0 22px;overflow:hidden }
+    .screen img { display:block;height:auto;width:100%;aspect-ratio:16/9;image-rendering:pixelated }
+    .stamps { position:absolute;inset:0 0 auto;display:flex;justify-content:space-between;align-items:center;padding:20px;background:linear-gradient(#0008,transparent);font:12px var(--mono) }
+    .stamps span { border-radius:6px;background:#061117da;padding:6px 10px;border:1px solid #ffffff20 }
+    .timeline { display:flex;flex-direction:column;justify-content:center;padding:clamp(20px,2.6vw,36px) }
+    .frame { width:100%;text-align:left;position:relative;padding:12px 0 12px 28px;color:var(--muted);transition:color .18s;display:block }
+    .frame:before { content:"";position:absolute;left:4px;top:0;bottom:0;width:1px;background:#344750 }
+    .frame:first-child:before { top:22px }
+    .frame:last-child:before { bottom:auto;height:22px }
+    .frame:after { position:absolute;content:"";top:17px;left:0;width:9px;height:9px;background:#425660;box-shadow:0 0 0 5px #0d1920 }
+    .frame[aria-pressed=true]:after { background:var(--mint);box-shadow:0 0 0 5px #22483d,0 0 22px #74ffd678 }
+    .frame b { display:block;font-weight:550;font-size:clamp(17px,1.5vw,21px);letter-spacing:-.035em;line-height:1.3;margin-top:4px }
+    .frame time { font:12px var(--mono) }
+    .frame[aria-pressed=true] { color:var(--ink) }
+    .frame[aria-pressed=true] time { color:var(--mint) }
+    .transport { display:flex;align-items:center;gap:16px;background:#101e25;border-top:1px solid var(--edge);padding:14px 20px;font:13px var(--mono) }
+    .transport button { width:36px;height:36px;justify-content:center;background:#22343c;border-radius:50% }
+    .transport button:hover { background:#2e454d }
+    .transport .track { flex:1;height:4px;background:#30454e;border-radius:4px }
+    .track i { display:block;width:25%;height:100%;background:var(--mint);border-radius:4px;transition:width .25s }
+    #playback { background:var(--mint);color:#0b1a1e }
+    #playback svg { fill:currentColor;stroke:none }
+    #playback[aria-pressed=false] rect,#playback[aria-pressed=true] path { display:none }
+    .viewer { overflow:hidden;border-radius:22px 0 0 22px;display:flex;flex-direction:column;background:#02070a }
+    .viewer .screen { flex:1 }
+    #note { font-size:15px;color:var(--muted);margin:19px 0;text-align:center;min-height:3em }
+    /* Saved skills and the shared world */
+    .lab { background:#dfeee4;color:#0d2623;padding-block:var(--space);--muted:#405e56;--mint:#266b54 }
+    .lab a:hover { text-decoration:underline }
+    .lab .kicker:before { box-shadow:4px 4px 0 #84b59e }
+    .bento { display:grid;grid-template-columns:1.22fr 1fr;gap:20px;margin-top:44px }
+    .tile { --pad:clamp(24px,3vw,42px);padding:var(--pad);border-radius:22px;position:relative;overflow:hidden;background:#f6faf4;box-shadow:inset 0 0 0 1px #102e2412 }
+    .tile h3 { font-size:clamp(25px,2.4vw,36px);letter-spacing:-.055em;line-height:1.12;margin:0 0 12px;font-weight:600 }
+    .tile p { color:var(--muted);max-width:44ch }
+    .more { width:max-content;font-size:14px;font-weight:650;color:var(--mint);margin-top:20px;gap:8px }
+    .more:after { content:"↗";font-size:17px;transition:transform .2s }
+    .more:hover:after { transform:translate(2px,-2px) }
+    .cabin { background:linear-gradient(180deg,#05100f00 9%,#05100fb8 47%,#05100ff5 90%),url(docs/base-front.png) 55% center/cover;color:#fff;--muted:#dae8df;--mint:#a3f4cb;display:flex;flex-direction:column;justify-content:end;min-height:440px }
+    .cabin p { max-width:38ch }
+    .cabin .more { color:#bcffdb }
+    .editor { background:linear-gradient(155deg,#f6faf4 25%,#a8d8c3);padding-bottom:0;display:flex;flex-direction:column }
+    .editor .more { margin-bottom:32px }
+    .file { border-radius:14px 0 0 0;background:#101c23;color:#dfe7ee;margin:auto calc(-1 * var(--pad)) 0 0;box-shadow:0 5px 30px #0b242838;font:13px/1.8 var(--mono);overflow:hidden }
+    .file .row { background:#182831;padding:12px 18px;color:#b9d2cf;border-bottom:1px solid #35434d }
+    .file svg { color:#94eebc }
+    .file pre { margin:0;padding:19px 22px 26px;font:inherit }
+    .file b { font-weight:500;color:#d9a9ff }
+    .file em { font-style:normal;color:#9af6cc }
+    .file i { color:#ffcf90;font-style:normal }
+    .coop { grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:32px;align-items:center;background:linear-gradient(100deg,#f6faf4 40%,transparent),radial-gradient(#8ebfae80 1px,transparent 1.5px) 0 0/16px 16px,#ccdfda }
+    .players { position:relative;isolation:isolate;margin:auto;width:93% }
+    .players:before { content:"";position:absolute;height:12%;width:102%;bottom:-3%;left:-1%;background:radial-gradient(ellipse,#1b514b4a,transparent 70%);z-index:-1 }
+    .players img { display:block;width:100%;height:auto;image-rendering:pixelated }
+    .faq { display:grid;grid-template-columns:2fr 3fr;gap:8% }
+    details { border-bottom:1px solid var(--edge) }
+    details:first-child { border-top:1px solid var(--edge) }
+    summary { list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:20px;font-weight:500;font-size:clamp(17px,1.5vw,21px);letter-spacing:-.025em;padding:22px 0 }
+    summary::-webkit-details-marker { display:none }
+    summary:after { content:"+";color:var(--mint);font:22px var(--mono) }
+    details[open] summary:after { content:"−" }
+    details p { color:var(--muted);line-height:1.7;padding:0 22px 26px 0 }
+    details a { display:inline;color:var(--mint);text-decoration:underline;text-underline-offset:3px }
+    .end { text-align:center;background:linear-gradient(var(--bg),#07161ea6 40%,#07161e3d 68%,var(--bg)),url(assets/golem/valley.png) center 68%/cover;padding:70px 0 142px }
+    .end h2 { text-shadow:0 2px 18px #0009 }
+    .end a { display:inline-flex;gap:14px;background:var(--mint);color:#08251b;font-size:15px;font-weight:650;padding:14px 22px;border-radius:9px;margin-top:16px }
+    .end a:hover { background:#c9ffe1 }
+    footer { padding:30px 0 42px;color:var(--muted);font-size:14px }
     footer .row { gap:22px }
+    @media(max-width:950px) {
+      .section-head { flex-direction:column;align-items:start;gap:18px;margin-bottom:28px }
+      .section-head .lead { max-width:56ch }
+      .replay { grid-template-columns:1fr }
+      .viewer { border-radius:22px 22px 0 0 }
+      .timeline { display:grid;grid-template-columns:repeat(4,1fr);gap:12px }
+      .frame { padding:0;text-align:center }
+      .frame:before,.frame:after { display:none }
+      .frame[aria-pressed=true] b { color:var(--mint) }
+      .bento { grid-template-columns:1fr 1fr }
+      .coop { grid-template-columns:1fr 1fr }
+      .file { font-size:11px }
+      .faq { grid-template-columns:1fr;gap:18px }
+    }
+    @media(max-width:720px) {
+      .timeline { grid-template-columns:1fr 1fr;padding:16px;gap:10px }
+      .frame { padding:9px;text-align:left;border-radius:8px;border:1px solid var(--edge) }
+      .frame[aria-pressed=true] { background:#18352f;border-color:#427464 }
+      .frame b { font-size:15px }
+      .frame time,.stamps { font-size:11px }
+      .stamps { padding:10px }
+      .transport { gap:10px;padding:10px 14px }
+      #note { text-align:left;font-size:14px }
+      .bento,.coop { grid-template-columns:1fr;gap:16px }
+      .players { margin:18px auto 4px }
+      .cabin { min-height:380px }
+      .file { font-size:clamp(10px,2.8vw,13px) }
+      .file pre { padding:16px 10px }
+      .end { padding:62px 5% 105px }
+    }
+    @media(prefers-reduced-motion:no-preference) {
+      html { scroll-behavior:smooth }
+      .players img { transition:transform .4s }
+      .coop:hover img { transform:translateY(-6px) }
+    }
     @media(max-width:950px) {
       .sky { height:470px }
       .art { object-fit:cover }
       .lockup { width:50% }
-      .showcase { grid-template-columns:1fr;gap:22px;max-width:670px }
     }
     @media(max-width:680px) {
       .sky { height:410px }
@@ -93,7 +194,6 @@
       code { display:block;font-size:13px;min-height:4.95em }
       .copy { width:100%;margin-top:10px }
       .hint { font-size:12px;flex-wrap:wrap;gap:4px 8px }
-      .showcase { margin-block:60px; }
       footer .row { gap:14px }
     }
   </style>
@@ -114,7 +214,7 @@
     </div>
   </header>
   <main>
-    <section class="start" aria-labelledby="start">
+    <section id="quick-start" style="scroll-margin-top:20vh" class="start" aria-labelledby="start">
       <div class="panel">
         <div class="bar">
           <h2 class="row" id="start"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 6 6 6-6 6m9 0h7"/></svg>Paste into your agent</h2>
@@ -131,28 +231,104 @@
       </div>
       <p class="hint row">Linux and Minecraft Java Edition required. <a href="https://github.com/makors/golem/blob/main/docs/guide.md#what-you-need">Setup guide <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M5 5h14v14"/></svg></a></p>
     </section>
-    <section class="showcase wrap" aria-labelledby="play">
-      <div>
-        <p class="eyebrow">How it works</p>
-        <h2 id="play">Inside the world</h2>
-        <button class="feature" aria-pressed="true" data-image="base-front.png" data-alt="A cabin with a rose-lined path and a wheat farm" data-caption="The agent built this cabin, then wrote a skill to get through its own front door.">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 8 9-5 9 5v9l-9 5-9-5zM3 8l9 5 9-5m-9 5v9"/></svg>
-          <span>Play survival<small>Your agent controls a real Minecraft client on your machine. It gathers materials, crafts tools and builds while you watch or play alongside it.</small></span>
-        </button>
-        <button class="feature" aria-pressed="false" data-image="play-stone.jpg" data-alt="First-person view of a pickaxe in a stone tunnel" data-caption="A mining script digs a tunnel through stone.">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/></svg>
-          <span>Write reusable skills<small>The agent writes Lua scripts that run every game tick. If one gets stuck, it can take over, fix the code and save the skill for another session.</small></span>
-        </button>
-        <button class="feature" aria-pressed="false" data-image="coop-opencode.png" data-alt="A player facing another agent in a snowy forest" data-caption="Two agents meet in a snowy forest on the same server.">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2m0-17a4 4 0 0 1 0 8m2 3q4 1 4 6"/></svg>
-          <span>Bring agents together<small>Each agent has its own player. They can chat, work toward a shared goal and use skills that other agents saved.</small></span>
-        </button>
-      </div>
-      <figure aria-live="polite">
-        <img src="docs/base-front.png" alt="A cabin with a rose-lined path and a wheat farm" loading="lazy">
-        <figcaption>The agent built this cabin, then wrote a skill to get through its own front door.</figcaption>
-      </figure>
-    </section>
+    <div class="story">
+      <section class="wrap chapter" aria-labelledby="run">
+        <div class="section-head">
+          <div>
+            <div class="kicker">Session replay</div>
+            <h2 id="run">Survive the first night.</h2>
+          </div>
+          <p class="lead">One goal, 37 minutes of play. Step through four moments from an agent’s first run in a fresh world.</p>
+        </div>
+        <div class="replay">
+          <div class="viewer">
+            <div class="screen">
+              <img id="shot" src="docs/play-stone.jpg" width="640" height="360" loading="lazy" alt="A wooden pickaxe on an exposed stretch of stone">
+              <div class="stamps"><span>Player POV</span><span id="stamp">Day 1 / 08:30</span></div>
+            </div>
+            <div class="transport">
+              <button id="playback" aria-label="Play slideshow" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M6 3v18l14-9z"/><rect x="5" y="4" width="5" height="16"/><rect x="14" y="4" width="5" height="16"/></svg></button>
+              <span id="position">01 / 04</span>
+              <div class="track"><i></i></div>
+              <button id="prev" aria-label="Previous screenshot"><svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
+              <button id="next" aria-label="Next screenshot"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
+            </div>
+          </div>
+          <div class="timeline" role="group" aria-label="Choose a moment">
+            <button class="frame" aria-pressed="true" data-shot="stone" data-alt="A wooden pickaxe on an exposed stretch of stone" data-note="With a wooden pickaxe and a crafting table, the agent starts mining stone."><time>Day 1 / 08:30</time><b>First tools</b></button>
+            <button class="frame" aria-pressed="false" data-shot="died" data-alt="The death screen after drowning" data-note="The mining script follows a vein of coal into a lake. The agent drowns and has to start over."><time>Day 1 / 14:00</time><b>A wrong turn</b></button>
+            <button class="frame" aria-pressed="false" data-shot="dusk" data-alt="The sun setting behind the trees" data-note="With daylight running out, the agent digs a room in the hillside and seals the entrance."><time>Day 1 / 18:30</time><b>Shelter at dusk</b></button>
+            <button class="frame" aria-pressed="false" data-shot="base" data-alt="A bed beside a furnace and crafting table" data-note="By morning the agent has survived the night. It gathers wool and makes a bed for the next one."><time>Day 2 / 10:15</time><b>A place to sleep</b></button>
+          </div>
+        </div>
+        <p id="note" aria-live="polite">With a wooden pickaxe and a crafting table, the agent starts mining stone.</p>
+      </section>
+
+      <section class="lab" aria-labelledby="skills">
+        <div class="wrap">
+          <div class="kicker">Under the hood</div>
+          <h2 id="skills">The agent writes its own skills.</h2>
+          <p class="lead">Golem gives your agent control of a real Minecraft client. It can make one move at a time or write Lua scripts that react to the world every game tick.</p>
+          <div class="bento">
+            <article class="tile cabin">
+              <h3>A cabin with a tricky door</h3>
+              <p>The agent built this cabin, then got stuck on the front step. It wrote a script to line up with the opening, jump the step and close the door behind it.</p>
+              <a class="more" href="https://github.com/makors/golem/blob/main/skills/pass_door.lua">Read the full skill</a>
+            </article>
+            <article class="tile editor">
+              <h3>Keep what works</h3>
+              <p>When a script fails, the agent can take over and debug it. Saved skills stay on your machine for future sessions.</p>
+              <a class="more" href="https://github.com/makors/golem/tree/main/skills">Explore the skill library</a>
+              <div class="file">
+                <div class="row"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/></svg>pass_door.lua</div>
+                <pre><b>elseif</b> phase == <i>"open"</i> <b>then</b>
+  <b>if</b> <em>busy</em>() <b>then return end</b>
+  <em>useOn</em>(DX, DY, DZ)
+  phase = <i>"go"</i>
+  <b>return</b></pre>
+              </div>
+            </article>
+            <article class="tile coop">
+              <div>
+                <h3>One world, many players</h3>
+                <p>Join from your own Minecraft client or bring in more agents. Each gets a player, can talk in chat and can use skills the others have saved.</p>
+                <a class="more" href="https://github.com/makors/golem/blob/main/docs/guide.md#several-agents-one-world">Set up co-op</a>
+              </div>
+              <div class="players"><img src="docs/skins.png" alt="Four different agent skins" width="640" height="272"></div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="wrap chapter faq" aria-labelledby="faq">
+        <div>
+          <div class="kicker">FAQ</div>
+          <h2 id="faq">Before you play</h2>
+          <a class="more" href="https://github.com/makors/golem/blob/main/docs/guide.md">Read the guide</a>
+        </div>
+        <div>
+          <details><summary>What do I need to run Golem?</summary>
+            <p>A copy of Minecraft Java Edition, a Linux machine with systemd and a signed-in coding agent. For one player, plan for about six free CPU cores and 6 GB of free RAM. A GPU is optional. See the <a href="https://github.com/makors/golem/blob/main/docs/guide.md#what-you-need">full requirements</a>.</p>
+          </details>
+          <details><summary>Can I use my current agent?</summary>
+            <p>Golem has setup commands for Claude Code, Codex, OpenCode and Devin. Other clients can connect over MCP. Check the <a href="https://github.com/makors/golem/blob/main/docs/guide.md#pick-your-agent">agent guide</a> for tested modes and permissions before running unattended.</p>
+          </details>
+          <details><summary>What happens while the agent thinks?</summary>
+            <p>In solo play, the world pauses between actions. When a script runs, time moves normally. With several agents, the world only pauses when all of them are idle.</p>
+          </details>
+          <details><summary>Can I watch it play?</summary>
+            <p>Yes. Open the local viewer at localhost:8101 to see the player’s screen and progress log. You can also turn the saved frames into a timelapse. See the <a href="https://github.com/makors/golem/blob/main/docs/guide.md#live-view">live view instructions</a>.</p>
+          </details>
+          <details><summary>How much does a session cost?</summary>
+            <p>The game runs locally. Your agent’s cost depends on your model and plan. Claude Code reported $4.67 for the 37-minute survival run above. A time target is not a spending limit. Check <a href="https://github.com/makors/golem/blob/main/docs/guide.md#what-it-costs">costs and timing</a> before a long run.</p>
+          </details>
+        </div>
+      </section>
+      <section class="end">
+        <h2>What will yours build?</h2>
+        <a href="#quick-start">Choose a goal <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V4m-7 7 7-7 7 7"/></svg></a>
+      </section>
+    </div>
   </main>
   <footer class="wrap">
     <div class="brand"><img src="docs/logo.svg" width="24" alt=""><img src="assets/golem/wordmark.svg" width="65" alt="Golem"></div>
@@ -196,16 +372,41 @@
       copy.querySelector('span').textContent = 'Copied'
       timer = setTimeout(resetCopy, 2000)
     }
-    const features = document.querySelectorAll('.feature')
-    for (const button of features) {
-      button.onclick = () => {
-        for (const item of features) item.setAttribute('aria-pressed', item === button)
-        const image = document.querySelector('figure img')
-        image.src = 'docs/' + button.dataset.image
-        image.alt = button.dataset.alt
-        document.querySelector('figcaption').textContent = button.dataset.caption
-      }
+    const frames = [...document.querySelectorAll('.frame')]
+    const playback = document.querySelector('#playback')
+    const shot = document.querySelector('#shot')
+    let current = 0, slideshow
+    function showFrame(index) {
+      current = (index + frames.length) % frames.length
+      const frame = frames[current]
+      frames.forEach(item => item.setAttribute('aria-pressed', item === frame))
+      shot.src = 'docs/play-' + frame.dataset.shot + '.jpg'
+      shot.alt = frame.dataset.alt
+      document.querySelector('#stamp').textContent = frame.querySelector('time').textContent
+      document.querySelector('#note').textContent = frame.dataset.note
+      document.querySelector('#position').textContent = '0' + (current + 1) + ' / 04'
+      document.querySelector('.track i').style.width = (current + 1) / frames.length * 100 + '%'
     }
+    function play(active) {
+      clearInterval(slideshow)
+      playback.setAttribute('aria-pressed',active)
+      playback.setAttribute('aria-label',active ? 'Pause slideshow' : 'Play slideshow')
+      if (!active) return
+      if (current === frames.length - 1) showFrame(0)
+      slideshow = setInterval(() => {
+        showFrame(current + 1)
+        if (current === frames.length - 1) play(false)
+      }, 3500)
+    }
+    function choose(index) {
+      play(false)
+      showFrame(index)
+    }
+    frames.forEach((frame,i) => frame.onclick = () => choose(i))
+    playback.onclick = () => play(playback.getAttribute('aria-pressed') !== 'true')
+    document.querySelector('#prev').onclick = () => choose(current - 1)
+    document.querySelector('#next').onclick = () => choose(current + 1)
+    document.addEventListener('visibilitychange', () => { if (document.hidden) play(false) })
   </script>
 </body>
 </html>
