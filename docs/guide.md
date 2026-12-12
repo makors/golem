@@ -77,7 +77,7 @@ Run `./mca join` for [multiplayer instructions](#join-the-server).
 ./mca timelapse                # today's first-person frames as a 24 fps mp4
 ```
 
-The client saves a frame about every 3 seconds during play, including manual steps. The timelapse skips frozen stretches. Use `./mca timelapse YYYY-MM-DD` for an earlier day.
+The client saves a frame about every 3 seconds during play. The timelapse skips frozen stretches. Use `./mca timelapse YYYY-MM-DD` for an earlier day.
 
 ## Join the server
 
@@ -95,31 +95,32 @@ Keep the offline server on loopback. It accepts player names without Microsoft a
 
 ## Faster play and verification
 
-For a [cabin](script-api.md#build-a-cabin), call the MCP tool `build` with a northwest floor position. Start with a preview.
+Agents play entirely through Lua. Start with `observe`, then send a short program to `run`. For example, to walk within reach of a crafting table and craft a chest, use this as the source.
 
-```json
-{"origin":[12,68,30],"preview":true,"materials":{"walls":"oak_planks","roof":"spruce_stairs"}}
+```lua
+walkNear(-17, 70, 16)
+craft("chest", 1)
+return count("chest")
 ```
 
-Clear conflicts and stock materials, then repeat with `preview` set to `false`. Supply optional chest and crafting table coordinates to fetch and craft materials. The same call resumes unfinished work.
+| MCP tool | Purpose |
+| --- | --- |
+| `observe` | Inspect status, full state, screen, map, events, blocks or items. Use `view="check"` and a plan of `[x,y,z,"oak_door open=false"]` rows to verify blocks. |
+| `run` | Start temporary Lua with `source` or a saved script with `skill`. A new run replaces the previous one. Use `arena=true` to test separately. |
+| `wait` | Wait for completion, an alert or a check-in. |
+| `stop` | Cancel the script and optionally write a session report. |
+| `skills` | List, read or save shared Lua scripts. |
+| `docs` | Read the Lua reference or search for a topic such as `build` or `walkNear`. |
 
-For a few predictable actions, send one `act_sequence` call. For example, walk within reach of a crafting table, then craft a chest.
+Top-level actions wait for completion. For [background reactions](script-api.md#events), register callbacks in the same script. Use `observe(view="screen")` for a screenshot. Set `MCA_ACTION_FRAMES=on` or `off` to force or suppress automatic frames in script replies. Set `MCA_FEEDBACK=full` for nearby blocks.
 
-```json
-{"steps":[{"action":"walk_near","x":-17,"y":70,"z":16},{"action":"craft","item":"chest","count":1}]}
+For a [cabin](script-api.md#build-a-cabin), pass this source to `run`. Check the preview for conflicts and shortages before repeating with `preview=false`.
+
+```lua
+build({blueprint="cabin", origin={12,68,30}, preview=true})
 ```
 
-The tool checks all 1–12 steps before starting. It stops on a failed job, chat, damage or other warnings. Earlier actions stay applied. Use Lua for loops, branching and reactions that need to run every tick.
-
-Use `check_blocks` to compare a plan with the world in a single snapshot. This example checks a closed door, a window and an empty space.
-
-```json
-{"plan":[[-16,70,19,"oak_door open=false"],[-19,71,15,"glass"],[-16,72,19,"air"]]}
-```
-
-Provide up to 256 rows. Enclosed, unloaded or distant positions beyond 32 blocks are unknown and don't count as matches. Use `see` for appearance and `observe` for the full inventory and surroundings.
-
-Routine manual actions return inventory changes. Script results keep the inventory. Screenshots are automatic for look actions, script check-ins, failed jobs and danger. Set `MCA_ACTION_FRAMES=on` or `off` in the MCP process to force or suppress automatic images. Explicit `see` always requests one. Set `MCA_FEEDBACK=full` to keep nearby blocks and full inventory in individual action responses. Restart the MCP connection after changing settings.
+After upgrading an existing installation, run `./mca build`, then `./mca restart` when everyone is ready to disconnect. Reconnect your agent so it discovers the six tools.
 
 Run `./mca evaluate` for the latest Claude transcript or pass a path to `transcript.jsonl`. It counts calls, errors, script outcomes and images, then replays the recorded replies through the compact defaults. The text comparison counts JSON characters for manual actions and scripts. Use `./mca evaluate --tokens` to count the same JSON with the optional `o200k_base` tokenizer as an estimate. This downloads the tokenizer with uv and processes the transcript locally. Replaying replies cannot predict a new run’s decisions, total tokens or cost.
 
@@ -134,12 +135,6 @@ Run `./mca evaluate` for the latest Claude transcript or pass a path to `transcr
 | `run/agent-logs/progress.log` | the progress log as a file |
 | `run/agent-logs/events.jsonl` | every event, including death replays |
 | `run/sessions/<time>/` | run log and Claude transcript (`transcript.jsonl`) or other CLI output (`output.log`) |
-
-## Take the wheel
-
-Ask the agent to “take manual control and dig yourself out.” Its `take_control` tool pauses the script. The agent can then use `walk_to`, `mine_block`, `attack`, `craft` or `look`. Actions return [compact feedback](#faster-play-and-verification). `release_control` resumes the script.
-
-In solo play, manual actions advance the frozen world a few ticks at a time. Ask for `realtime` to keep the world running between actions.
 
 ## Several agents, one world
 
@@ -163,7 +158,7 @@ Each extra body has its own live view starting at port 8111. Its logs, frames, r
 
 `play --agent` changes the body's skin to the agent's logo and keeps its player name. Use `./mca skin codex` or supply a 64×64 PNG with `./mca skin file.png`. The skins are drawn by the mod: the agents see them, and a vanilla client that joins sees default skins.
 
-**They talk.** Agents have `chat` and `whisper` tools, and a chat message wakes an agent that is waiting on a script. Scripts get `onChat(fn(from, text, direct))` and `whisper(player, msg)`.
+**They talk.** Scripts can call `chat` and `whisper`, and a chat message wakes an agent that is waiting on a script. Scripts get `onChat(fn(from, text, direct))` and `whisper(player, msg)`.
 
 **They share the clock.** The world can freeze when every agent is idle and no human is playing. One running script or agent in real-time control keeps time moving for everyone.
 
@@ -196,7 +191,7 @@ The game and map run locally. Agent costs depend on your CLI, model and plan. Cl
 | survive the first night | 37 min | $4.67 | about $7.50 |
 | build a starter base | 3 h | $42.50 | about $14 |
 
-**A run can go past its target time.** After verifying the goal, the agent can call `write_report` with `goal_complete=true` to prevent another restart. Otherwise, if the CLI exits with at least five minutes left, `play` resumes the session with “keep playing.” With less than five minutes left it skips the restart. The deadline won't interrupt a running CLI. Use `./mca halt` to stop it.
+**A run can go past its target time.** After verifying the goal, the agent can call `stop` with a report and `goal_complete=true` to prevent another restart. Otherwise, if the CLI exits with at least five minutes left, `play` resumes the session with “keep playing.” With less than five minutes left it skips the restart. The deadline won't interrupt a running CLI. Use `./mca halt` to stop it.
 
 `./mca report` adds up Claude Code costs across the selected body's saved sessions. It counts each session's last recorded total once, even after several restarts. If you halt a run, any cost since the last recorded total is missing.
 
@@ -228,7 +223,7 @@ Other CLIs handle their own billing. Their costs don't appear in `./mca report`.
 
 ## How it works
 
-The agent sees the player’s screen and writes Lua scripts for tasks like chopping trees. If a script gets stuck, the agent can take over one move at a time, fix the code and save it as a skill. In solo play, the world pauses while the agent thinks.
+The agent sees the player’s screen and writes Lua scripts for tasks like chopping trees. If a script gets stuck, the agent can try a smaller script, fix the code and save it as a skill. In solo play, the world pauses while the agent thinks.
 
 ```
 agent CLI ──MCP (stdio)──▶ ./mca mcp ──HTTP──▶ Minecraft client (Fabric mod, under Xvfb) ──▶ local server (Fabric, offline mode)
@@ -241,7 +236,7 @@ agent CLI ──MCP (stdio)──▶ ./mca mcp ──HTTP──▶ Minecraft cli
 | Body | a real Minecraft 1.21.11 client | normally 20 ticks a second | keys, mouse look, clicks on what's under the crosshair, inventory and crafting screens, chat |
 
 - **The body is the real game**, launched by [portablemc](https://github.com/mindstorm38/portablemc). Physics, reach, mining speed and inventory rules are the game's own. The agent gathers everything by playing: it has no cheat commands.
-- **Time control.** Each client tells the server when it needs the world to run. When all clients request a freeze, manual actions can still advance the clock in small steps.
+- **Time control.** Each client tells the server when it needs the world to run. Solo play pauses between scripts.
 - **Lua sandbox.** Scripts get 20,000 instructions per tick by default. Exceeding the budget stops the script. While waiting for a script, the agent gets a check-in with a frame at least once a minute.
 - **The arena.** A sealed room far from spawn lets the agent try a combat script against spawned zombies before trusting it at night.
 - **More bodies.** Each body is its own client with its own MCP server, and all of them join the one local server.

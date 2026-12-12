@@ -1,6 +1,23 @@
 # Golem Lua API
 
-Scripts are Lua 5.2 (LuaJ), sandboxed: no `io`, `os`, `require`, `load`, `debug`, or Java access. A script registers event handlers at the top level; the mod calls them on the client thread of the agent's Minecraft client, 20 times a second (once per game tick). Keep state in local variables and do **one step per tick**: a handler that loops for long is stopped when it exceeds the instruction budget (default 20,000 instructions per tick, 200,000 for the top level), and you get `budget` with the line number.
+Pass Lua source to `run`. Golem runs the program locally with LuaJ, without file, network or Java access. Coordinates are x east, y up and z south.
+
+## Sequential scripts
+
+```lua
+local tree = findBlocks("oak_log", 16, 1)[1]
+if not tree then fail("no oak log nearby") end
+walkNear(tree)
+mine(tree)
+sleep(10)
+return count("oak_log")
+```
+
+At the top level, actions yield automatically. Walking, mining, crafting and other jobs wait for completion. Instant inputs wait one tick. A failed action ends the script with its reason. Use `sleep(ticks)` to wait while the game runs, and `return` a string or number for the agent. Use `spawn()` or `respawn()` in a separate short script if the player is disconnected or dead.
+
+Callbacks run on the game thread and retain the original nonblocking behavior. They can monitor events while the top-level program waits. Inside a callback, check `busy()`, use timers instead of `sleep` and handle failed actions explicitly. A program with handlers remains active after the top level returns. Call `done(message)` or `fail(reason)` to end it, or interrupt it with the MCP tool `stop`.
+
+The initial instruction allowance is 200,000, then 20,000 per tick shared with callbacks. A tight loop that never yields ends with `budget`.
 
 If a script logs the same line 100 times out of its last 150 lines, the agent gets a `stuck` report (the script keeps running), so don't retry a failing action every tick: back off with `after(ticks, fn)` or pick another target.
 
@@ -10,7 +27,7 @@ A script ends when it calls `done(msg)` or `fail(msg)`, throws an error, exceeds
 
 Actions are the same ones a player has: reach is 4.5 blocks for blocks and 3 for entities, mining takes real time with the held tool, attacks have the real cooldown, crafting needs the ingredients (and a crafting table within reach for 3x3 recipes). Attacks, mining and using a block aim the crosshair first and fail if something else is under it, just like clicking. Names are item/block ids without `minecraft:` (`oak_log`, `cobblestone`) or tags with `#` (`#logs`, `#planks`, `#swords`).
 
-Actions return a result (truthy) or `nil, "reason"`:
+Inside callbacks, actions return a result (truthy) or `nil, "reason"`:
 
 ```lua
 local ok, err = mine(10, 64, -3)
@@ -31,7 +48,7 @@ build({
 })
 ```
 
-The MCP tool `build` accepts the same fields as JSON, with coordinate arrays instead of Lua tables. Both modes start a script, replacing any running script. Preview runs the clock briefly and checks the site and inventory without placing, gathering or opening containers. Check the blocked count before setting `preview = false`. Use `wait_for_script` during construction.
+Submit this Lua program through `run`, replacing any running script. Preview runs the clock briefly and checks the site and inventory without placing, gathering or opening containers. Check the blocked count before setting `preview = false`. Use `wait` during construction.
 
 - **Site.** The origin is the northwest floor block. Clear a level site with solid ground immediately below the floor. Width grows east (+x), depth south (+z). Use odd widths 5–11 and odd depths 5–15. The door faces along the east–west axis in the east wall. Leave the interior clear. The scan checks planned cells only, so it cannot guarantee access or support.
 - **Access.** The roof projects one block west and east. Keep the west eave clear for five blocks north of the house and allow room to walk alongside. The default ramp uses 15 dirt and the builder removes dirt it placed this run. After an interruption, older ramp blocks can remain. Set `ramp=false` if you already have roof access.

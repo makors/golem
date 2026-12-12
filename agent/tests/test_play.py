@@ -35,29 +35,26 @@ class PlayTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(r["events"], [{"type": "chat"}])
             self.frame.assert_not_awaited()
 
-    async def test_sequence_validates_before_acting(self):
-        with patch.object(m, "_manual", AsyncMock()) as act:
-            r = await m.act_sequence([{"action": "wait_ticks", "ticks": 2}, {"action": "mine_block"}])
-            self.assertIn("step 2", r[0])
-            act.assert_not_awaited()
-
-    async def test_sequence_stops(self):
-        for item in ({"job": {"ok": False}}, {"events": [{"type": "chat"}]}, {"events": [{"type": "hurt"}]}):
-            with patch.object(m, "_manual", AsyncMock(return_value={"state": {"health": 18}, **item})) as act:
-                r = await m.act_sequence([{"action": "wait_ticks", "ticks": 2}] * 3)
-                self.assertEqual(json.loads(r[0])["stopped_at"], 1)
-                act.assert_awaited_once()
-
-    async def test_cabin_tool(self):
+    async def test_run_requires_a_single_script(self):
         with patch.object(m, "run_script", AsyncMock()) as run:
-            await m.build((-1, 70, 5), preview=True, materials={"walls": "oak_planks"})
-            source = run.await_args.args[1]
-            self.assertIn("origin={-1,70,5}", source)
-            self.assertIn("preview=true", source)
-            self.assertIn('walls="oak_planks"', source)
-            await m.build((0, 0, 0), materials={"walls": 'oak"}); stop()'})
-            await m.build((0, 0, 0), width=6)
-            run.assert_awaited_once()
+            self.assertIn("error", (await m.run())[0])
+            self.assertIn("error", (await m.run(source="sleep(1)", skill="a"))[0])
+            self.assertIn("error", (await m.run(skill="../escape"))[0])
+            run.assert_not_awaited()
+            await m.run(source="sleep(1)")
+            run.assert_awaited_once_with("temporary", "sleep(1)", 30)
+
+    async def test_saved_source_uses_same_driver(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(m, "SKILLS", Path(tmp)), patch.object(m, "call"):
+            await m.skills("save", "pause", "sleep(3)", "Wait briefly")
+            src = await m.skills("read", "pause")
+            with patch.object(m, "run_script", AsyncMock()) as run:
+                await m.run(skill="pause", wait_seconds=1)
+                run.assert_awaited_once_with("pause", src, 1)
+
+    async def test_docs(self):
+        self.assertIn("build({", await m.docs("cabin"))
+        self.assertIn("walkNear", await m.docs("walkNear"))
 
     async def test_plan(self):
         blocks = [{"block": "oak_door", "open": "false"}, {"block": "air"}, {"unknown": True}]

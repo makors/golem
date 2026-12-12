@@ -185,6 +185,7 @@ public abstract class Bot {
         LuaScript s = script;
         if (s == null) return;
         script = null;
+        s.cancel();
         scriptPaused = false;
         stopMotion();
         JsonObject e = new JsonObject();

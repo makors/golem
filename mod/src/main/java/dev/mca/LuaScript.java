@@ -105,12 +105,72 @@ public final class LuaScript {
 
     // ------------------------------------------------------------------ run
 
+    // LuaJ resumes a coroutine on its own JVM thread. Every API call yields back
+    // to this driver so all Minecraft access (including reads) stays on the game thread.
+    private LuaThread main;
+    private Varargs reply = LuaValue.NONE;
+    private long resumeAt;
+    private Job awaiting;
+    private static final Set<String> ACTIONS = Set.of("walkTo","walkNear","move","lookAt","look","jump",
+            "sneak","sprint","attack","mine","place","use","useOn","select","equip","craft","toss",
+            "openContainer","containerPut","containerTake","closeContainer","chat","whisper","stop");
+
+    void cancel() {
+        killed = true;
+        if (main != null && main.state.status == LuaThread.STATUS_SUSPENDED) main.resume(LuaValue.NONE);
+        main = null;
+    }
+
+    private void advance() {
+        if (main == null || ticksRun < resumeAt) return;
+        if (awaiting != null) {
+            if (bot.job == awaiting) return;
+            awaiting = null;
+            Job.Outcome result = bot.lastOutcome;
+            if (result == null || !result.ok()) {
+                bot.endScript("fail", result == null ? "job interrupted" : result.reason());
+                return;
+            }
+            reply = toLua(outcomeJson(result));
+        }
+        while (main != null) {
+            Varargs r = main.resume(reply);
+            if (killed) throw new Killed(r.arg(2).tojstring());
+            if (!r.arg1().toboolean()) throw new LuaError(r.arg(2).tojstring());
+            if (main.state.status == LuaThread.STATUS_DEAD) {
+                main = null;
+                if (onTick.isEmpty() && timers.isEmpty() && onHurt.isEmpty() && onInvFull.isEmpty()
+                        && onMobNear.isEmpty() && onDeath.isEmpty() && onChat.isEmpty() && onJobDone.isEmpty())
+                    bot.endScript("done", r.isnoneornil(2) ? "" : r.arg(2).tojstring());
+                return;
+            }
+            String op = r.arg(2).checkjstring();
+            reply = r.arg(3).invoke(r.subargs(4));
+            if (op.equals("sleep")) {
+                resumeAt = ticksRun + Math.max(1, r.checkint(4));
+                return;
+            }
+            if (ACTIONS.contains(op)) {
+                if (reply.arg1().isnil()) {
+                    bot.endScript("fail", op + ": " + reply.arg(2).tojstring());
+                    return;
+                }
+                awaiting = bot.job;
+                resumeAt = ticksRun + 1;
+                return;
+            }
+        }
+    }
+
     public void load() {
         currentLimit = budget * 10L;
         used = 0;
         try {
             LuaValue chunk = g.load(source, "script");
-            chunk.call();
+            main = new LuaThread(g, chunk);
+            main.state.hookfunc = g.running.state.hookfunc;
+            main.state.hookcount = g.running.state.hookcount;
+            advance();
         } catch (Throwable t) {
             fail(t);
         }
@@ -165,6 +225,8 @@ public final class LuaScript {
                 f.call(LuaValue.valueOf((String) j[0]), LuaValue.valueOf((boolean) j[1]), LuaValue.valueOf((String) j[2]));
                 if (bot.script != this) return;
             }
+            advance();
+            if (bot.script != this) return;
             for (LuaValue f : List.copyOf(onTick)) { f.call(); if (bot.script != this) return; }
         } catch (Throwable t) {
             fail(t);
@@ -256,9 +318,14 @@ public final class LuaScript {
 
     interface Fn { Varargs call(Varargs a); }
 
-    private void def(String name, Fn f) {
-        g.set(name, new VarArgFunction() {
+    private void def(String apiName, Fn f) {
+        g.set(apiName, new VarArgFunction() {
             public Varargs invoke(Varargs a) {
+                if (!g.running.isMainThread()) {
+                    Varargs result = g.yield(LuaValue.varargsOf(LuaValue.valueOf(apiName), this, a));
+                    if (killed) throw new Killed("script was stopped");
+                    return result;
+                }
                 if (bot.script != LuaScript.this) throw new Killed("script was stopped");
                 try {
                     Varargs r = f.call(a);
@@ -306,6 +373,9 @@ public final class LuaScript {
             state.getValues().forEach((key, value) -> info.set(key.getName(), value.toString()));
             return info;
         });
+        def("sleep", a -> LuaValue.TRUE);
+        def("spawn", a -> toLua(bot.spawn()));
+        def("respawn", a -> toLua(bot.respawn()));
         // events
         def("onTick", a -> { onTick.add(a.checkfunction(1)); return null; });
         def("onHurt", a -> { onHurt.add(a.checkfunction(1)); return null; });
