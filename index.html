@@ -3,122 +3,209 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#14171c">
+  <meta name="theme-color" content="#080f14">
   <meta name="description" content="Give your coding agent a player in Minecraft Java Edition. Watch it play survival, write Lua skills, or join it in the same world.">
   <title>Golem — Give your AI agent a body in Minecraft</title>
   <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
   <style>
-    :root {
-      color-scheme: dark;
-      --ink: #f1f4eb;
-      --mint: #98efbb;
-      --muted: #b4c1bf;
-      --mono: ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+    :root { color-scheme:dark; --bg:#080f14; --ink:#f1f4eb; --mint:#a3f4cb; --muted:#a8bbbf; --edge:#27363e; --mono:ui-monospace,"SFMono-Regular",Consolas,monospace }
+    * { box-sizing:border-box }
+    body { margin:0; background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,sans-serif }
+    a { color:inherit;text-decoration:none }
+    button { font:inherit;color:inherit;cursor:pointer;border:0;background:none;padding:0 }
+    a:hover,button:hover { color:var(--mint) }
+    :focus-visible { outline:3px solid var(--mint);outline-offset:4px }
+    ::selection { color:var(--bg);background:var(--mint) }
+    h1,h2,p { margin:0 }
+    svg { width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none }
+    .row,nav,a,button,footer,.bar { display:flex;align-items:center;gap:9px }
+    .wrap { width:min(1120px,90%);margin-inline:auto }
+    .sky { position:relative;height:clamp(510px,43vw,740px);isolation:isolate }
+    .art,.sky:after { position:absolute;inset:0;width:100%;height:100%;z-index:-1 }
+    .art { image-rendering:pixelated }
+    .sky:after { content:"";background:linear-gradient(#050d16b0,transparent 28%,transparent 72%,var(--bg)),radial-gradient(ellipse 32% 28% at 50% 46%,#06152070,transparent) }
+    nav,footer,.bar { justify-content:space-between }
+    nav { height:84px;font-size:14px;font-weight:550 }
+    nav .row { gap:30px }
+    .brand { gap:7px }
+    .github { padding:8px 15px;border-radius:9px;border:1px solid #ffffff38;background:#111d29aa }
+    .github svg { fill:currentColor;stroke:none }
+    .title { position:absolute;top:44%;transform:translateY(-50%);width:100%;text-align:center;text-shadow:0 2px 16px #03141e }
+    .lockup { display:flex;align-items:center;justify-content:center;gap:3.2%;width:min(41%,660px);margin:0 auto 1.3vw;filter:drop-shadow(0 6px 0 #071d283d) }
+    .lockup img:first-child { width:24% }
+    .lockup img:last-child { width:72% }
+    .title p { font-size:clamp(20px,1.9vw,33px);font-weight:520;letter-spacing:-.04em }
+    .start { position:relative;margin:-64px auto 0;width:min(860px,90%);text-align:center }
+    .panel { background:linear-gradient(125deg,#14232c,#0f1c24);padding:18px;border:1px solid #354852;border-radius:18px;box-shadow:0 20px 45px #0003,inset 0 1px #ffffff09;text-align:left }
+    .bar { margin:0 4px 14px;font-size:14px }
+    .bar h2 { font:inherit;font-weight:600 }
+    .bar h2 svg { color:var(--mint) }
+    .bar button { font-size:13px;color:var(--muted);min-height:30px }
+    .bar button:hover { color:var(--mint) }
+    .bar button svg { width:15px }
+    .command { min-height:70px;padding:10px 10px 10px 18px;border-radius:10px;border:1px solid #283b44;background:#070f15;display:flex;gap:14px;align-items:center }
+    code { flex:1;font:14px/1.65 var(--mono);overflow-wrap:anywhere;user-select:all;-webkit-user-select:all }
+    .copy { justify-content:center;min-width:100px;padding:11px 14px;background:var(--mint);border-radius:7px;color:#09221a;font-size:14px;font-weight:680;transition:background .16s }
+    .copy:hover { color:#09221a;background:#c9ffe1 }
+    .copy:active { transform:translateY(1px) }
+    .copy[data-ok] .sheets,.copy:not([data-ok]) .tick { display:none }
+    .hint { margin:17px auto 0;justify-content:center;color:var(--muted);font-size:13px }
+    .hint a { text-decoration:underline;text-underline-offset:3px;text-decoration-color:#6d8489 }
+    .hint svg { width:14px }
+    .showcase { margin:clamp(72px,8vw,120px) auto;display:grid;grid-template-columns: .8fr 1.2fr;gap:7%;align-items:center }
+    .eyebrow { font:600 12px var(--mono);letter-spacing:.15em;text-transform:uppercase;color:var(--mint) }
+    .showcase h2 { font-size:clamp(30px,3vw,48px);letter-spacing:-.055em;line-height:1.15;margin:10px 0 26px }
+    .feature { width:100%;text-align:left;border-top:1px solid var(--edge);padding:18px 0;gap:15px;align-items:flex-start;color:var(--muted);font-weight:600;font-size:18px;letter-spacing:-.025em }
+    .feature svg { margin-top:5px;width:20px;height:20px }
+    .feature[aria-pressed=true] { color:var(--ink) }
+    .feature[aria-pressed=true] svg { color:var(--mint) }
+    .feature small { display:block;font-size:15px;font-weight:400;color:var(--muted);margin-top:7px;letter-spacing:0 }
+    .feature[aria-pressed=false] small { display:none }
+    figure { margin:0;border:1px solid #304149;background:#101d25;border-radius:15px;overflow:hidden }
+    figure img { display:block;width:100%;aspect-ratio:16/9;object-fit:cover }
+    figcaption { padding:15px 20px;font-size:14px;color:#c5d2d2 }
+    footer { border-top:1px solid var(--edge);padding:26px 0 38px;color:var(--muted);font-size:14px }
+    footer .row { gap:22px }
+    @media(max-width:950px) {
+      .sky { height:470px }
+      .art { object-fit:cover }
+      .lockup { width:50% }
+      .showcase { grid-template-columns:1fr;gap:22px;max-width:670px }
     }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0 auto;
-      max-width: 1200px;
-      padding: 0 clamp(18px, 4vw, 48px) 3rem;
-      background: #14171c;
-      color: var(--ink);
-      font: 1rem/1.55 system-ui, sans-serif;
-    }
-    header, nav, a, .brand { display: flex; align-items: center; }
-    header { justify-content: space-between; height: clamp(64px, 7vw, 84px); }
-    .brand { gap: 8px; }
-    nav { gap: clamp(16px, 3vw, 34px); }
-    a { color: inherit; text-underline-offset: 4px; }
-    nav a { min-height: 44px; gap: 6px; font-weight: 600; font-size: .9375rem; text-decoration: none; }
-    a:hover, a:focus-visible { color: var(--mint); text-decoration: underline; }
-    :focus-visible { outline: 2px solid var(--mint); outline-offset: 4px; }
-    main { text-align: center; }
-    .valley {
-      display: block;
-      width: 100%;
-      height: auto;
-      border-radius: 12px;
-      image-rendering: pixelated;
-    }
-    h1 {
-      margin: clamp(28px, 3.5vw, 48px) auto 14px;
-      font-size: clamp(2rem, 4.1vw, 3.125rem);
-      letter-spacing: -.045em;
-      line-height: 1.1;
-      text-wrap: balance;
-    }
-    h1 span { color: var(--mint); }
-    p { margin: 0 auto; color: var(--muted); text-wrap: pretty; }
-    .intro { text-wrap: balance; max-width: 62ch; font-size: clamp(1rem, 1.6vw, 1.125rem); }
-    section { margin: 2rem auto 0; max-width: 46rem; }
-    h2 { margin: 0 0 12px; font: 600 .8125rem/1.5 var(--mono); letter-spacing: .09em; text-transform: uppercase; }
-    .prompt {
-      display: flex;
-      gap: 12px;
-      align-items: baseline;
-      justify-content: center;
-      padding: 18px;
-      background: #1c2927;
-      border: 1px solid #39584b;
-      border-radius: 8px;
-      text-align: left;
-    }
-    .prompt::before { content: "›"; color: var(--mint); font: bold 1.25rem/1 var(--mono); }
-    code {
-      font: .9375rem/1.6 var(--mono);
-      overflow-wrap: anywhere;
-      -webkit-user-select: all;
-      user-select: all;
-    }
-    ::selection { background: var(--mint); color: #14171c; }
-    .requirements { margin-top: 14px; font-size: .875rem; }
-    .requirements a { display: inline; white-space: nowrap; }
-    @media (max-width: 640px) {
-      .valley {
-        width: calc(100% + 8vw);
-        margin-inline: -4vw;
-        height: 49vw;
-        object-fit: cover;
-        border-radius: 0;
-      }
-      .intro { max-width: 38ch; }
-      .prompt { padding: 14px; gap: 8px; }
-      .requirements a { display: block; padding: 8px; }
-    }
-    @media (max-width: 450px) {
-      .valley { width: calc(100% + 36px); margin-inline: -18px; }
-      .brand img:last-child { width: 68px; height: auto; }
+    @media(max-width:680px) {
+      .sky { height:410px }
+      nav { height:66px;font-size:13px }
+      nav .row { gap:16px }
+      .github { padding:7px 10px }
+      .brand img:last-child { width:66px }
+      .brand img:first-child { width:23px }
+      .art { object-fit:fill;height:65%;top:35%;mask-image:linear-gradient(transparent,#000 25%);width:139%;left:-19.5% }
+      .sky { overflow:hidden;background:linear-gradient(#071523,#143247) }
+      .lockup { width:min(70%,320px);margin-bottom:16px }
+      .title { top:40% }
+      .title p { font-size:clamp(16px,4.5vw,21px) }
+      .start { margin-top:-38px }
+      .panel { padding:13px }
+      .bar { font-size:13px;margin:0 0 10px }
+      .bar button { font-size:12px;gap:5px }
+      .command { display:block;padding:13px }
+      .bar h2 svg { display:none }
+      code { display:block;font-size:13px;min-height:4.95em }
+      .copy { width:100%;margin-top:10px }
+      .hint { font-size:12px;flex-wrap:wrap;gap:4px 8px }
+      .showcase { margin-block:60px; }
+      footer .row { gap:14px }
     }
   </style>
 </head>
 <body>
-  <header>
-    <div class="brand">
-      <img src="docs/logo.svg" width="30" height="30" alt="">
-      <img src="assets/golem/wordmark.svg" width="84" height="24" alt="Golem">
-    </div>
-    <nav aria-label="Project">
-      <a href="https://github.com/makors/golem/blob/main/docs/guide.md">Docs</a>
-      <a href="https://github.com/makors/golem">GitHub
-        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
-          <path d="M3 13 13 3M4 3h9v9"/>
-        </svg>
-      </a>
+  <header class="sky">
+    <img class="art" src="assets/golem/valley.png" alt="" fetchpriority="high">
+    <nav class="wrap" aria-label="Main">
+      <a class="brand" href="#" aria-label="Golem home"><img src="docs/logo.svg" width="28" alt=""><img src="assets/golem/wordmark.svg" width="82" alt="Golem"></a>
+      <div class="row">
+        <a href="https://github.com/makors/golem/blob/main/docs/guide.md">Docs</a>
+        <a class="github" href="https://github.com/makors/golem"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .7a11.6 11.6 0 0 0-3.7 22.6c.6.1.8-.3.8-.6v-2.2c-3.3.7-4-1.4-4-1.4-.6-1.4-1.4-1.7-1.4-1.7-1.1-.8.1-.8.1-.8 1.2.1 1.8 1.2 1.8 1.2 1.1 1.9 2.8 1.4 3.5 1.1.1-.8.4-1.4.8-1.7-2.6-.3-5.4-1.3-5.4-5.8 0-1.3.5-2.4 1.2-3.2-.1-.3-.5-1.5.1-3.2 0 0 1-.3 3.3 1.2a11 11 0 0 1 6 0C17.4 4.7 18.4 5 18.4 5c.6 1.7.2 2.9.1 3.2.8.8 1.2 1.9 1.2 3.2 0 4.5-2.8 5.5-5.4 5.8.5.4.9 1.2.9 2.3v3.2c0 .3.2.7.8.6A11.6 11.6 0 0 0 12 .7Z"/></svg>GitHub</a>
+      </div>
     </nav>
+    <div class="title">
+      <h1 class="lockup"><img src="docs/logo.svg" alt=""><img src="assets/golem/wordmark.svg" alt="Golem"></h1>
+      <p>Give your AI agent a body in Minecraft.</p>
+    </div>
   </header>
   <main>
-    <img class="valley" src="docs/hero.png" width="1920" height="720" alt="Golem above a pixel-art valley at dawn, with a player holding a lantern.">
-    <h1>Give your AI agent a body in <span>Minecraft.</span></h1>
-    <p class="intro">Your coding agent plays survival in a local world. It writes Lua scripts as it plays and saves the ones that work as reusable skills.</p>
-    <section aria-labelledby="start">
-      <h2 id="start">Paste this into your agent</h2>
-      <div class="prompt">
-        <code>Set up https://github.com/makors/golem and build a cabin by the water.</code>
+    <section class="start" aria-labelledby="start">
+      <div class="panel">
+        <div class="bar">
+          <h2 class="row" id="start"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 6 6 6-6 6m9 0h7"/></svg>Paste into your agent</h2>
+          <button id="shuffle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h3c5 0 7 12 12 12h3m-3-3 3 3-3 3M3 18h3q2 0 4-3m4-6q2-3 4-3h3m-3-3 3 3-3 3"/></svg>Try another goal</button>
+        </div>
+        <div class="command">
+          <code id="prompt" aria-live="polite">Set up https://github.com/makors/golem and build a cabin by the water.</code>
+          <button class="copy" aria-live="polite">
+            <svg class="sheets" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h1"/></svg>
+            <svg class="tick" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>
+            <span>Copy</span>
+          </button>
+        </div>
       </div>
-      <p class="requirements">Requires Linux and Minecraft Java Edition.
-        <a href="https://github.com/makors/golem/blob/main/docs/guide.md#what-you-need">Check requirements</a>
-      </p>
+      <p class="hint row">Linux and Minecraft Java Edition required. <a href="https://github.com/makors/golem/blob/main/docs/guide.md#what-you-need">Setup guide <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M5 5h14v14"/></svg></a></p>
+    </section>
+    <section class="showcase wrap" aria-labelledby="play">
+      <div>
+        <p class="eyebrow">How it works</p>
+        <h2 id="play">Inside the world</h2>
+        <button class="feature" aria-pressed="true" data-image="base-front.png" data-alt="A cabin with a rose-lined path and a wheat farm" data-caption="The agent built this cabin, then wrote a skill to get through its own front door.">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 8 9-5 9 5v9l-9 5-9-5zM3 8l9 5 9-5m-9 5v9"/></svg>
+          <span>Play survival<small>Your agent controls a real Minecraft client on your machine. It gathers materials, crafts tools and builds while you watch or play alongside it.</small></span>
+        </button>
+        <button class="feature" aria-pressed="false" data-image="play-stone.jpg" data-alt="First-person view of a pickaxe in a stone tunnel" data-caption="A mining script digs a tunnel through stone.">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/></svg>
+          <span>Write reusable skills<small>The agent writes Lua scripts that run every game tick. If one gets stuck, it can take over, fix the code and save the skill for another session.</small></span>
+        </button>
+        <button class="feature" aria-pressed="false" data-image="coop-opencode.png" data-alt="A player facing another agent in a snowy forest" data-caption="Two agents meet in a snowy forest on the same server.">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2m0-17a4 4 0 0 1 0 8m2 3q4 1 4 6"/></svg>
+          <span>Bring agents together<small>Each agent has its own player. They can chat, work toward a shared goal and use skills that other agents saved.</small></span>
+        </button>
+      </div>
+      <figure aria-live="polite">
+        <img src="docs/base-front.png" alt="A cabin with a rose-lined path and a wheat farm" loading="lazy">
+        <figcaption>The agent built this cabin, then wrote a skill to get through its own front door.</figcaption>
+      </figure>
     </section>
   </main>
+  <footer class="wrap">
+    <div class="brand"><img src="docs/logo.svg" width="24" alt=""><img src="assets/golem/wordmark.svg" width="65" alt="Golem"></div>
+    <div class="row"><a href="https://github.com/makors/golem/blob/main/docs/guide.md">Guide</a><a href="https://github.com/makors/golem/blob/main/docs/script-api.md">Lua API</a><a href="https://github.com/makors/golem">GitHub</a></div>
+  </footer>
+  <script>
+    const promptText = document.querySelector('#prompt')
+    const goals = [promptText.textContent, ...[
+      'plant a wheat farm beside a river.',
+      'build a bridge across a ravine.',
+      'make a stone cottage in the hills.'
+    ].map(goal => 'Set up https://github.com/makors/golem and ' + goal)]
+    const copy = document.querySelector('.copy')
+    let goalIndex = 0, timer
+    function resetCopy() {
+      clearTimeout(timer)
+      copy.removeAttribute('data-ok')
+      copy.querySelector('span').textContent = 'Copy'
+    }
+    document.querySelector('#shuffle').onclick = () => {
+      resetCopy()
+      goalIndex = (goalIndex + 1) % goals.length
+      promptText.textContent = goals[goalIndex]
+    }
+    copy.onclick = async () => {
+      const text = promptText.textContent
+      resetCopy()
+      try {
+        await navigator.clipboard.writeText(text)
+      } catch {
+        const selection = window.getSelection()
+        selection.selectAllChildren(promptText)
+        if (!document.execCommand('copy')) {
+          copy.querySelector('span').textContent = 'Select & copy'
+          return
+        }
+        selection.removeAllRanges()
+      }
+      if (text !== promptText.textContent) return
+      copy.setAttribute('data-ok', '')
+      copy.querySelector('span').textContent = 'Copied'
+      timer = setTimeout(resetCopy, 2000)
+    }
+    const features = document.querySelectorAll('.feature')
+    for (const button of features) {
+      button.onclick = () => {
+        for (const item of features) item.setAttribute('aria-pressed', item === button)
+        const image = document.querySelector('figure img')
+        image.src = 'docs/' + button.dataset.image
+        image.alt = button.dataset.alt
+        document.querySelector('figcaption').textContent = button.dataset.caption
+      }
+    }
+  </script>
 </body>
 </html>
