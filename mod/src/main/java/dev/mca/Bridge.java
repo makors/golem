@@ -131,8 +131,10 @@ public final class Bridge {
             case "/health": { JsonObject o = new JsonObject(); o.addProperty("ok", true); return o; }
             case "/events": {
                 JsonObject o = new JsonObject();
-                o.add("events", events.since((long) d(b, "since", 0), (long) Math.min(d(b, "wait", 0), 60000)));
-                o.addProperty("last", events.last());
+                synchronized (events) {
+                    o.add("events", events.since((long) d(b, "since", 0), (long) Math.min(d(b, "wait", 0), 60000)));
+                    o.addProperty("last", events.last());
+                }
                 return o;
             }
             case "/spawn": return onServer(() -> bot(b).spawn());
@@ -144,6 +146,7 @@ public final class Bridge {
                 return Observe.state(bot, p);
             });
             case "/view": return onServer(() -> Observe.view(bot(b).requirePlayer(), i(b, "radius", 6)));
+            case "/inspect": return onServer(() -> Observe.inspect(bot(b).requirePlayer(), b.getAsJsonArray("points")));
             case "/find": return onServer(() -> Observe.findBlocks(bot(b).requirePlayer(), s(b, "name", "stone"), i(b, "radius", 16), i(b, "max", 10)));
             case "/items": return onServer(() -> Observe.items(bot(b).requirePlayer(), d(b, "radius", 16)));
             case "/control": return onServer(() -> bot(b).control());
@@ -194,70 +197,40 @@ public final class Bridge {
         String action = s(b, "action", "");
         long since = events.last();
         int[] budget = new int[1];
-        JsonObject invBefore = onServer(() -> { Player p = bot(b).player(); return p == null ? new JsonObject() : Observe.inventory(p).getAsJsonObject("items"); });
-        Job[] started = new Job[1];
-        JsonElement result = onServer(() -> {
-            Bot bot = bot(b);
-            bot.lastOutcome = null;
-            if (bot.owner == Bot.Owner.NONE) bot.takeControl("pause", null); // nobody had it: take it implicitly
-            if (bot.owner != Bot.Owner.MANUAL) {
-                throw new Bot.ActionError("manual control is not active (owner: " + bot.owner.name().toLowerCase()
-                        + (bot.script != null ? ", script " + bot.script.name + " running" : "") + "); call take_control first");
-            }
-            budget[0] = 4;
-            switch (action) {
-                case "walk_to": budget[0] = i(b, "max_ticks", 600); return bot.walkTo(d(b, "x", 0), d(b, "y", 0), d(b, "z", 0), d(b, "range", 1));
-                case "walk_near": budget[0] = i(b, "max_ticks", 600); return bot.walkNear(i(b, "x", 0), i(b, "y", 0), i(b, "z", 0));
-                case "mine": budget[0] = 1200; return bot.mine(i(b, "x", 0), i(b, "y", 0), i(b, "z", 0));
-                case "attack": budget[0] = 6; return bot.attack(i(b, "id", -1));
-                case "place": return bot.place(i(b, "x", 0), i(b, "y", 0), i(b, "z", 0), s(b, "item", null));
-                case "use": budget[0] = 100; return bot.use(s(b, "item", null));
-                case "use_on": budget[0] = 6; return bot.useOn(i(b, "x", 0), i(b, "y", 0), i(b, "z", 0));
-                case "select": return bot.select(i(b, "slot", 0));
-                case "equip": return bot.equip(s(b, "item", ""));
-                case "craft": budget[0] = 400; return bot.craft(s(b, "item", ""), i(b, "count", 1));
-                case "toss": return bot.toss(s(b, "item", ""), i(b, "count", 64));
-                case "open_container": budget[0] = 60; return bot.openContainer(i(b, "x", 0), i(b, "y", 0), i(b, "z", 0));
-                case "container_put": return bot.containerPut(s(b, "item", ""), i(b, "count", 64), i(b, "slot", -1));
-                case "container_take": return bot.containerTake(s(b, "item", "*"), i(b, "count", 64), i(b, "slot", -1));
-                case "close_container": return bot.closeContainer();
-                case "chat": budget[0] = 1; return bot.chat(s(b, "message", ""));
-                case "whisper": budget[0] = 1; return bot.whisper(s(b, "to", ""), s(b, "message", ""));
-                case "look_at": budget[0] = 1; bot.lookAt(d(b, "x", 0), d(b, "y", 0), d(b, "z", 0)); return new JsonObject();
-                case "look": budget[0] = 1; bot.look((float) d(b, "yaw", 0), (float) d(b, "pitch", 0)); return new JsonObject();
-                case "move": {
-                    budget[0] = Math.max(1, Math.min(i(b, "ticks", 10), 200));
-                    bot.move((float) d(b, "forward", 1), (float) d(b, "strafe", 0));
-                    if (bool(b, "jump", false)) bot.holdJump(true);
-                    return new JsonObject();
-                }
-                case "jump": budget[0] = 10; bot.jump(); return new JsonObject();
-                case "sneak": budget[0] = 2; bot.sneak(bool(b, "on", true)); return new JsonObject();
-                case "sprint": budget[0] = 1; bot.sprint(bool(b, "on", true)); return new JsonObject();
-                case "stop": budget[0] = 1; bot.stopMotion(); return new JsonObject();
-                case "wait": budget[0] = Math.max(1, Math.min(i(b, "ticks", 20), 1200)); return new JsonObject();
-                default: throw new Bot.ActionError("unknown action " + action);
-            }
+        Bot body = bot(b);
+        record Start(JsonObject inventory, JsonElement result, Job job) {}
+        Start start = onServer(() -> {
+            Player p = body.player();
+            JsonObject inventory = p == null ? new JsonObject() : Observe.inventory(p).getAsJsonObject("items");
+            JsonElement result = beginAction(body, b, action, budget);
+            return new Start(inventory, result, body.job);
         });
         boolean hold = action.equals("move") || action.equals("wait");
-        started[0] = onServer(() -> bot(b).job);
-        int advanced = advance(bot(b), budget[0], hold ? budget[0] : Math.min(4, budget[0]));
-        if (action.equals("move")) onServer(() -> { Bot bot = bot(b); bot.setMove(0, 0); bot.holdJump(false); return null; });
-        JsonObject o = new JsonObject();
-        o.addProperty("action", action);
-        o.add("result", result);
-        o.addProperty("ticks_advanced", advanced);
-        if (started[0] != null) {
-            JsonObject jo = onServer(() -> {
-                Bot bot = bot(b);
-                if (bot.job == started[0]) { JsonObject r = new JsonObject(); r.addProperty("running", bot.job.describe()); return r; }
-                return bot.lastOutcome == null ? null : LuaScript.outcomeJson(bot.lastOutcome);
-            });
-            if (jo != null) o.add("job", jo);
-        }
+        int advanced = advance(body, budget[0], hold ? budget[0] : Math.min(4, budget[0]));
+        // Read outcome, state and inventory from the same tick. Each separate dispatch can
+        // cost a whole rendered frame, especially on a 5 FPS client.
+        JsonObject o = onServer(() -> {
+            if (action.equals("move")) { body.setMove(0, 0); body.holdJump(false); }
+            JsonObject reply = new JsonObject();
+            reply.addProperty("action", action);
+            reply.add("result", start.result());
+            reply.addProperty("ticks_advanced", advanced);
+            if (start.job() != null) {
+                if (body.job == start.job()) {
+                    JsonObject running = new JsonObject();
+                    running.addProperty("running", body.job.describe());
+                    reply.add("job", running);
+                } else if (body.lastOutcome != null) reply.add("job", LuaScript.outcomeJson(body.lastOutcome));
+            }
+            Player p = body.player();
+            reply.add("state", p == null ? new JsonObject() : Observe.state(body, p));
+            return reply;
+        });
         JsonArray ev = events.since(since, 0);
         if (ev.size() > 0) o.add("events", ev);
-        JsonObject invAfter = onServer(() -> { Player p = bot(b).player(); return p == null ? new JsonObject() : Observe.inventory(p).getAsJsonObject("items"); });
+        JsonObject invBefore = start.inventory();
+        JsonObject state = o.getAsJsonObject("state");
+        JsonObject invAfter = state.has("inventory") ? state.getAsJsonObject("inventory").getAsJsonObject("items") : new JsonObject();
         JsonObject diff = new JsonObject();
         java.util.Set<String> keys = new java.util.TreeSet<>(invBefore.keySet());
         keys.addAll(invAfter.keySet());
@@ -266,12 +239,50 @@ public final class Bridge {
             if (d != 0) diff.addProperty(k, d);
         }
         o.add("inventory_change", diff);
-        o.add("state", onServer(() -> {
-            Bot bot = bot(b);
-            Player p = bot.player();
-            return p == null ? new JsonObject() : Observe.state(bot, p);
-        }));
         return o;
+    }
+
+    private JsonElement beginAction(Bot bot, JsonObject b, String action, int[] budget) {
+        bot.lastOutcome = null;
+        if (bot.owner == Bot.Owner.NONE) bot.takeControl("pause", null); // nobody had it: take it implicitly
+        if (bot.owner != Bot.Owner.MANUAL) {
+            throw new Bot.ActionError("manual control is not active (owner: " + bot.owner.name().toLowerCase()
+                    + (bot.script != null ? ", script " + bot.script.name + " running" : "") + "); call take_control first");
+        }
+        budget[0] = 4;
+        switch (action) {
+            case "walk_to": budget[0] = i(b, "max_ticks", 600); return bot.walkTo(d(b, "x", 0), d(b, "y", 0), d(b, "z", 0), d(b, "range", 1));
+            case "walk_near": budget[0] = i(b, "max_ticks", 600); return bot.walkNear(i(b, "x", 0), i(b, "y", 0), i(b, "z", 0));
+            case "mine": budget[0] = 1200; return bot.mine(i(b, "x", 0), i(b, "y", 0), i(b, "z", 0));
+            case "attack": budget[0] = 6; return bot.attack(i(b, "id", -1));
+            case "place": return bot.place(i(b, "x", 0), i(b, "y", 0), i(b, "z", 0), s(b, "item", null));
+            case "use": budget[0] = 100; return bot.use(s(b, "item", null));
+            case "use_on": budget[0] = 6; return bot.useOn(i(b, "x", 0), i(b, "y", 0), i(b, "z", 0));
+            case "select": return bot.select(i(b, "slot", 0));
+            case "equip": return bot.equip(s(b, "item", ""));
+            case "craft": budget[0] = 400; return bot.craft(s(b, "item", ""), i(b, "count", 1));
+            case "toss": return bot.toss(s(b, "item", ""), i(b, "count", 64));
+            case "open_container": budget[0] = 60; return bot.openContainer(i(b, "x", 0), i(b, "y", 0), i(b, "z", 0));
+            case "container_put": return bot.containerPut(s(b, "item", ""), i(b, "count", 64), i(b, "slot", -1));
+            case "container_take": return bot.containerTake(s(b, "item", "*"), i(b, "count", 64), i(b, "slot", -1));
+            case "close_container": return bot.closeContainer();
+            case "chat": budget[0] = 1; return bot.chat(s(b, "message", ""));
+            case "whisper": budget[0] = 1; return bot.whisper(s(b, "to", ""), s(b, "message", ""));
+            case "look_at": budget[0] = 1; bot.lookAt(d(b, "x", 0), d(b, "y", 0), d(b, "z", 0)); return new JsonObject();
+            case "look": budget[0] = 1; bot.look((float) d(b, "yaw", 0), (float) d(b, "pitch", 0)); return new JsonObject();
+            case "move": {
+                budget[0] = Math.max(1, Math.min(i(b, "ticks", 10), 200));
+                bot.move((float) d(b, "forward", 1), (float) d(b, "strafe", 0));
+                if (bool(b, "jump", false)) bot.holdJump(true);
+                return new JsonObject();
+            }
+            case "jump": budget[0] = 10; bot.jump(); return new JsonObject();
+            case "sneak": budget[0] = 2; bot.sneak(bool(b, "on", true)); return new JsonObject();
+            case "sprint": budget[0] = 1; bot.sprint(bool(b, "on", true)); return new JsonObject();
+            case "stop": budget[0] = 1; bot.stopMotion(); return new JsonObject();
+            case "wait": budget[0] = Math.max(1, Math.min(i(b, "ticks", 20), 1200)); return new JsonObject();
+            default: throw new Bot.ActionError("unknown action " + action);
+        }
     }
 
     /**
@@ -281,16 +292,20 @@ public final class Bridge {
      */
     public int advance(Bot bot, int maxTicks, int minTicks) throws InterruptedException {
         int done = 0;
+        record Step(long start, int ticks) {}
         while (done < maxTicks) {
-            boolean jobRunning = onServer(() -> bot.job != null);
-            boolean dead = onServer(() -> bot.player() == null || bot.player().isDeadOrDying());
-            if (dead) break;
-            if (!jobRunning && done >= minTicks) break;
-            int chunk = Math.min(jobRunning ? 5 : Math.max(1, minTicks - done), maxTicks - done);
-            chunk = Math.min(chunk, 20);
-            final int c = chunk;
-            long start = bot.ticks;
-            if (onServer(bot::worldFrozen)) onServer(() -> { bot.stepWorld(c); return null; });
+            int elapsed = done;
+            Step step = onServer(() -> {
+                if (bot.player() == null || bot.player().isDeadOrDying()) return null;
+                if (bot.job == null && elapsed >= minTicks) return null;
+                int chunk = Math.min(bot.job != null ? 5 : minTicks - elapsed, Math.min(20, maxTicks - elapsed));
+                long start = bot.ticks;
+                if (bot.worldFrozen()) bot.stepWorld(chunk);
+                return new Step(start, chunk);
+            });
+            if (step == null) break;
+            long start = step.start();
+            int c = step.ticks();
             long deadline = System.currentTimeMillis() + 2000L + c * 100L;
             while (bot.ticks < start + c && System.currentTimeMillis() < deadline) Thread.sleep(5);
             done += (int) Math.min(c, bot.ticks - start);

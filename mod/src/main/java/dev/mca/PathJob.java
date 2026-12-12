@@ -4,7 +4,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /** Follows an A* path by steering the body's movement keys and view (no teleporting). */
 public final class PathJob implements Job {
@@ -18,6 +20,8 @@ public final class PathJob implements Job {
     private double bestDist = Double.MAX_VALUE;
     private BlockPos opened;   // a door or gate this walk opened, closed again once through
     private int useCooldown;
+    // Remember blocked transitions only for this walk. The target can still be approached from another side.
+    private final Set<Pathfinder.Edge> blocked = new HashSet<>();
 
     private PathJob(BlockPos goal, double range) { this.goal = goal; this.range = range; }
 
@@ -37,7 +41,7 @@ public final class PathJob implements Job {
     }
 
     private void plan(Player p) {
-        Pathfinder.Result r = Pathfinder.find(p.level(), start(p), goal, done, 6000);
+        Pathfinder.Result r = Pathfinder.find(p.level(), start(p), goal, done, 6000, blocked);
         path = r.path();
         reached = r.reached();
         index = path.size() > 1 ? 1 : path.size();
@@ -144,6 +148,7 @@ public final class PathJob implements Job {
         double d = horiz + Math.abs(dy);
         if (d < bestDist - 0.05) { bestDist = d; sinceProgress = 0; } else sinceProgress++;
         if (sinceProgress > 40) {
+            if (index > 0) blocked.add(new Pathfinder.Edge(path.get(index - 1), node));
             if (++replans > 4) return new Outcome(false, "stuck near " + p.blockPosition().toShortString() + " (blocked; try mining or another route)");
             plan(p);
         }

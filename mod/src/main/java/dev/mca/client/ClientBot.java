@@ -281,6 +281,10 @@ public final class ClientBot extends Bot {
 
     static final Direction[] PLACE_ORDER = {Direction.DOWN, Direction.NORTH, Direction.SOUTH, Direction.EAST, Direction.WEST, Direction.UP};
 
+    // Probe the centre first, then inset corners when a block hides part of the face.
+    // Every probe uses the real crosshair. Only the winning hit gets a click.
+    private static final double[][] FACE_PROBES = {{0, 0}, {-.36, -.36}, {.36, -.36}, {-.36, .36}, {.36, .36}};
+
     @Override public JsonObject place(int x, int y, int z, String item) {
         LocalPlayer p = lp();
         BlockPos target = new BlockPos(x, y, z);
@@ -297,12 +301,23 @@ public final class ClientBot extends Bot {
             if (!p.isWithinBlockInteractionRange(support, 0)) continue;
             Direction face = d.getOpposite();
             Vec3 hitVec = Vec3.atCenterOf(support).add(face.getStepX() * 0.5, face.getStepY() * 0.5, face.getStepZ() * 0.5);
-            HitResult h = aim(hitVec);
+            HitResult h = null;
             BlockHitResult bh = null;
-            if (h instanceof BlockHitResult r && h.getType() == HitResult.Type.BLOCK) {
-                if (r.getBlockPos().equals(support) && r.getDirection() == face) bh = r;
-                // clicking a replaceable block (snow layer, grass) places into it, like in vanilla
-                else if (r.getBlockPos().equals(target)) bh = r;
+            for (double[] offset : FACE_PROBES) {
+                double u = offset[0], v = offset[1];
+                Vec3 point = switch (face.getAxis()) {
+                    case X -> hitVec.add(0, v, u);
+                    case Y -> hitVec.add(u, 0, v);
+                    case Z -> hitVec.add(u, v, 0);
+                };
+                HitResult probe = aim(point);
+                if (h == null) h = probe; // report the centre blocker for recovery scripts
+                if (probe instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK
+                        && ((hit.getBlockPos().equals(support) && hit.getDirection() == face)
+                            || hit.getBlockPos().equals(target))) {
+                    bh = hit;
+                    break;
+                }
             }
             if (bh == null) {
                 why = "the crosshair cannot reach a face to place against (it lands on " + describeHit(mc, h) + ")";
@@ -342,6 +357,28 @@ public final class ClientBot extends Bot {
         var shape = mc.level.getBlockState(pos).getShape(mc.level, pos);
         if (shape.isEmpty()) return Vec3.atCenterOf(pos);
         return shape.bounds().getCenter().add(pos.getX(), pos.getY(), pos.getZ());
+    }
+
+    /** Try the outline centre, then inset corners for partially obscured blocks. */
+    HitResult aimForMining(BlockPos pos) {
+        Vec3 centre = aimPoint(pos);
+        HitResult first = aim(centre);
+        if (hits(first, pos)) return first;
+        var shape = mc.level.getBlockState(pos).getShape(mc.level, pos);
+        if (shape.isEmpty()) return first;
+        var bounds = shape.bounds();
+        for (int i = 0; i < 8; i++) {
+            HitResult hit = aim(centre.add(
+                    ((i & 1) == 0 ? -.4 : .4) * bounds.getXsize(),
+                    ((i & 2) == 0 ? -.4 : .4) * bounds.getYsize(),
+                    ((i & 4) == 0 ? -.4 : .4) * bounds.getZsize()));
+            if (hits(hit, pos)) return hit;
+        }
+        return aim(centre);
+    }
+
+    static boolean hits(HitResult hit, BlockPos pos) {
+        return hit instanceof BlockHitResult bh && hit.getType() == HitResult.Type.BLOCK && bh.getBlockPos().equals(pos);
     }
 
     /** Point the crosshair at a block (nearest face) and check it really is on that block. */

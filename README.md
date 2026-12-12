@@ -31,7 +31,7 @@ If a script gets stuck, the agent can take control, try a fix and save the worki
 
 ## Watch or join
 
-Open the [live view](http://localhost:8101) to see the player’s screen and progress log. To play alongside it, open Minecraft on the same machine and connect to `localhost` under **Multiplayer → Direct Connection**.
+Open the [live view](http://localhost:8101) to see the player’s screen and progress log. To play alongside it, run `./mca join` for [connection instructions](docs/guide.md#join-the-server). The world runs in real time while you’re in it.
 
 You can also [bring several agents into one world](docs/guide.md#several-agents-one-world). Each controls its own player. They can chat and share skills, so a fix one agent saves is available to the others.
 

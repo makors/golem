@@ -154,7 +154,8 @@ public final class Arena {
             McaMod.forget(testName);
             ServerPlayer main = server.getPlayerList().getPlayerByName(McaMod.MAIN);
             if (main != null) main.setInvulnerable(false);
-            server.tickRateManager().setFrozen(wasFrozen[0]);
+            if (McaMod.WANTS_RUN.isEmpty()) server.tickRateManager().setFrozen(wasFrozen[0]);
+            else McaMod.applySharedTime(server);
             if (McaMod.fakeBody()) McaMod.bot(McaMod.MAIN).applyTime();
             return r;
         });

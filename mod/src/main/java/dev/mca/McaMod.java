@@ -7,6 +7,7 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -43,7 +44,7 @@ public class McaMod implements ModInitializer {
 
     static void forget(String name) { BOTS.remove(name); }
 
-    /** Agents connected to this server, and whether each wants the world running. */
+    /** Players connected to this server, and whether each wants the world running. */
     static final Map<java.util.UUID, Boolean> WANTS_RUN = new java.util.concurrent.ConcurrentHashMap<>();
 
     static void applySharedTime(MinecraftServer s) {
@@ -57,9 +58,13 @@ public class McaMod implements ModInitializer {
         PayloadTypeRegistry.playC2S().register(TimePayload.TYPE, TimePayload.CODEC);
         if (FabricLoader.getInstance().getEnvironmentType() != EnvType.SERVER) return; // the client mod has its own entrypoint
 
-        // Time is shared by every agent in the world (any player running the client mod sends these).
-        // Each agent says whether it wants the world running (a script plays, or realtime control) or frozen
-        // (it is thinking). The world is frozen only while every connected agent wants it frozen.
+        // Vanilla players never send a time vote. Keep their game running until they leave.
+        // A Golem client replaces its initial vote on its first tick. Arena bots have their own clock.
+        ServerPlayConnectionEvents.JOIN.register((h, sender, s) -> {
+            if (BOTS.containsKey(h.player.getGameProfile().name())) return;
+            WANTS_RUN.put(h.player.getUUID(), true);
+            applySharedTime(s);
+        });
         ServerPlayNetworking.registerGlobalReceiver(TimePayload.TYPE, (payload, ctx) -> {
             var trm = ctx.server().tickRateManager();
             java.util.UUID id = ctx.player().getUUID();
@@ -70,7 +75,7 @@ public class McaMod implements ModInitializer {
                 default -> {}
             }
         });
-        net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.DISCONNECT.register((h, s) -> {
+        ServerPlayConnectionEvents.DISCONNECT.register((h, s) -> {
             if (WANTS_RUN.remove(h.player.getUUID()) != null) applySharedTime(s);
         });
 

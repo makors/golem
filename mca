@@ -423,15 +423,30 @@ cmd_timelapse() { # stitch the saved POV frames of one day into a video
   echo "$out ($(ls "$FRAMES/$day" | wc -l) frames)"
 }
 
+cmd_join() {
+  local host="${1:-$(id -un)@$(hostname)}"
+  echo "Minecraft Java $MC_VERSION → Multiplayer → Direct Connection"
+  echo "On this machine: 127.0.0.1:25565"
+  echo "On another machine with SSH access, run this there and leave it open:"
+  printf '  ssh -NT -o ExitOnForwardFailure=yes -L 127.0.0.1:25565:127.0.0.1:25565 %q\n' "$host"
+  echo "Then connect to 127.0.0.1:25565 on that machine."
+  if ! python3 "$ROOT/agent/mca_agent/rcon.py" list; then
+    echo "Server unavailable. Start it with ./mca start" >&2
+    return 1
+  fi
+}
+
 cmd_help() {
   cat <<EOF
 Golem · Minecraft for coding agents
 
 ./mca setup --accept-eula   download server, build the mod, install services
 ./mca start | stop | status
+./mca join [user@host]      show local and remote connection instructions
+./mca evaluate [--tokens] [file]  analyze a Claude transcript (default latest)
 ./mca play [--agent claude|codex|opencode|devin] "<goal>" [hours]
                             an agent plays unattended (headless), default Claude Code, 4 h
-./mca halt                  stop the agent, keep the server up (world freezes)
+./mca halt                  stop the agent, keep the server up (solo play pauses)
 ./mca connect <agent>       give claude, codex, opencode or devin the MCP tools for this body
 ./mca body add <agent>      another body in the same world, named Codex#1, Codex#2, ...; list | remove <Name>
 ./mca --body <Name> <cmd>   any command for that body: connect, play, halt, status, frame, report, logs
@@ -448,7 +463,14 @@ EOF
 
 sub=${1:-help}; shift || true
 case "$sub" in
-  setup|start|stop|status|cmd|logs|reset|help|play|halt|report|frame|timelapse|skin) "cmd_$sub" "$@" ;;
+  setup|start|stop|status|join|cmd|logs|reset|help|play|halt|report|frame|timelapse|skin) "cmd_$sub" "$@" ;;
+  evaluate)
+    export PYTHONPATH="$ROOT/agent"
+    if [[ ${1:-} == --tokens ]]; then
+      uv run --no-project --with tiktoken python -m mca_agent.evaluate "${2:-$SESSIONS}" --tokens
+    else
+      python3 -m mca_agent.evaluate "${1:-$SESSIONS}"
+    fi ;;
   mcp) export MCA_CLIENT_BRIDGE="http://127.0.0.1:$CLIENT_PORT" MCA_REPORTS="$REPORTS"   # stdio MCP server for any agent
        exec uv run --quiet --directory "$ROOT/agent" mca-mcp ;;
   body|connect) "cmd_$sub" "$@" ;;

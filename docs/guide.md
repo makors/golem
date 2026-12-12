@@ -67,7 +67,7 @@ The page listens on localhost. From another computer, tunnel it over SSH:
 ssh -L 8101:localhost:8101 you@the-box     # then open http://localhost:8101
 ```
 
-You can also join the same world from your own Minecraft on that machine: **Multiplayer → Direct Connection → `localhost`**.
+Run `./mca join` for [multiplayer instructions](#join-the-server).
 
 ```bash
 ./mca status                   # server, client, the current goal, the last lines of progress
@@ -78,6 +78,42 @@ You can also join the same world from your own Minecraft on that machine: **Mult
 ```
 
 The client saves a frame about every 3 seconds during play, including manual steps. The timelapse skips frozen stretches. Use `./mca timelapse YYYY-MM-DD` for an earlier day.
+
+## Join the server
+
+Golem starts a dedicated Fabric server. Open Minecraft Java **1.21.11** with a different player name from the agent. Choose **Multiplayer → Direct Connection** and enter `127.0.0.1:25565`. You can use a vanilla client.
+
+On another computer, use an SSH account on the host. Run this on the computer where you play, replacing `you@host`, and leave it open.
+
+```bash
+ssh -NT -o ExitOnForwardFailure=yes -L 127.0.0.1:25565:127.0.0.1:25565 you@host
+```
+
+Connect to the same `127.0.0.1:25565` in Minecraft. If the local port is busy, change the first port to `25566` and connect to `127.0.0.1:25566`. On the host, `./mca join you@host` prints the command and lists online players.
+
+Keep the offline server on loopback. It accepts player names without Microsoft authentication. Never forward its port on your router. While you're connected, time passes for everyone, including idle agents. Leave them somewhere safe. When you disconnect, idle agents can pause the world again.
+
+## Faster play and verification
+
+For a few predictable actions, send one `act_sequence` call. For example, walk within reach of a crafting table, then craft a chest.
+
+```json
+{"steps":[{"action":"walk_near","x":-17,"y":70,"z":16},{"action":"craft","item":"chest","count":1}]}
+```
+
+The tool checks all 1–12 steps before starting. It stops on a failed job, chat, damage or other warnings. Earlier actions stay applied. Use Lua for loops, branching and reactions that need to run every tick.
+
+Use `check_blocks` to compare a plan with the world in a single snapshot. This example checks a closed door, a window and an empty space.
+
+```json
+{"plan":[[-16,70,19,"oak_door open=false"],[-19,71,15,"glass"],[-16,72,19,"air"]]}
+```
+
+Provide up to 256 rows. Enclosed, unloaded or distant positions beyond 32 blocks are unknown and don't count as matches. Use `see` for appearance and `observe` for the full inventory and surroundings.
+
+Routine manual actions return inventory changes. Script results keep the inventory. Screenshots are automatic for look actions, script check-ins, failed jobs and danger. Set `MCA_ACTION_FRAMES=on` or `off` in the MCP process to force or suppress automatic images. Explicit `see` always requests one. Set `MCA_FEEDBACK=full` to keep nearby blocks and full inventory in individual action responses. Restart the MCP connection after changing settings.
+
+Run `./mca evaluate` for the latest Claude transcript or pass a path to `transcript.jsonl`. It counts calls, errors, script outcomes and images, then replays the recorded replies through the compact defaults. The text comparison counts JSON characters for manual actions and scripts. Use `./mca evaluate --tokens` to count the same JSON with the optional `o200k_base` tokenizer as an estimate. This downloads the tokenizer with uv and processes the transcript locally. Replaying replies cannot predict a new run’s decisions, total tokens or cost.
 
 ## Reports and saved files
 
@@ -93,7 +129,7 @@ The client saves a frame about every 3 seconds during play, including manual ste
 
 ## Take the wheel
 
-Ask the agent to “take manual control and dig yourself out.” Its `take_control` tool pauses the script. The agent can then use `walk_to`, `mine_block`, `attack`, `craft` or `look`. By default each action returns the new state and a screenshot. `release_control` resumes the script.
+Ask the agent to “take manual control and dig yourself out.” Its `take_control` tool pauses the script. The agent can then use `walk_to`, `mine_block`, `attack`, `craft` or `look`. Actions return [compact feedback](#faster-play-and-verification). `release_control` resumes the script.
 
 In solo play, manual actions advance the frozen world a few ticks at a time. Ask for `realtime` to keep the world running between actions.
 
@@ -121,7 +157,7 @@ Each extra body has its own live view starting at port 8111. Its logs, frames, r
 
 **They talk.** Agents have `chat` and `whisper` tools, and a chat message wakes an agent that is waiting on a script. Scripts get `onChat(fn(from, text, direct))` and `whisper(player, msg)`.
 
-**They share the clock.** The world freezes only while every agent is idle. One running script or agent in real-time control keeps time moving for everyone.
+**They share the clock.** The world can freeze when every agent is idle and no human is playing. One running script or agent in real-time control keeps time moving for everyone.
 
 **They share skills.** `skills/` belongs to the world, so a fix by one agent reaches all of them.
 
@@ -152,7 +188,7 @@ The game and map run locally. Agent costs depend on your CLI, model and plan. Cl
 | survive the first night | 37 min | $4.67 | about $7.50 |
 | build a starter base | 3 h | $42.50 | about $14 |
 
-**A run can go past its target time.** If the CLI exits with at least five minutes left, `play` resumes the session with “keep playing.” With less than five minutes left it skips the restart. The deadline won't interrupt a running CLI. Use `./mca halt` to stop it.
+**A run can go past its target time.** After verifying the goal, the agent can call `write_report` with `goal_complete=true` to prevent another restart. Otherwise, if the CLI exits with at least five minutes left, `play` resumes the session with “keep playing.” With less than five minutes left it skips the restart. The deadline won't interrupt a running CLI. Use `./mca halt` to stop it.
 
 `./mca report` adds up Claude Code costs across the selected body's saved sessions. It counts each session's last recorded total once, even after several restarts. If you halt a run, any cost since the last recorded total is missing.
 

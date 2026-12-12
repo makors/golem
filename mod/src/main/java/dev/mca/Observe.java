@@ -155,6 +155,29 @@ public final class Observe {
         return false;
     }
 
+    /** One game-thread snapshot, with the same exposure rule as findBlocks. */
+    public static JsonArray inspect(Player player, JsonArray points) {
+        if (points == null || points.isEmpty() || points.size() > 256)
+            throw new Bot.ActionError("provide 1 to 256 positions");
+        Level level = player.level();
+        JsonArray blocks = new JsonArray();
+        for (var point : points) {
+            JsonArray xyz = point.getAsJsonArray();
+            BlockPos pos = new BlockPos(xyz.get(0).getAsInt(), xyz.get(1).getAsInt(), xyz.get(2).getAsInt());
+            JsonObject block = new JsonObject();
+            if (pos.distSqr(player.blockPosition()) > 32 * 32 || level.isOutsideBuildHeight(pos)
+                    || !level.hasChunkAt(pos) || !exposed(level, pos)) {
+                block.addProperty("unknown", true);
+            } else {
+                BlockState state = level.getBlockState(pos);
+                block.addProperty("block", blockName(state));
+                state.getValues().forEach((key, value) -> block.addProperty(key.getName(), value.toString()));
+            }
+            blocks.add(block);
+        }
+        return blocks;
+    }
+
     /** For each visible block type within radius: count and nearest position. Hidden blocks are not listed. */
     public static JsonObject nearbyBlocks(Player p, int radius) {
         Level level = p.level();

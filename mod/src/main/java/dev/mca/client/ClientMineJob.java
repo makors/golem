@@ -10,7 +10,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
-import net.minecraft.world.phys.Vec3;
 
 /** Holds left click on a block until it breaks: the vanilla start/continue destroy calls, crosshair on the block. */
 final class ClientMineJob implements Job {
@@ -36,7 +35,7 @@ final class ClientMineJob implements Job {
         if (blockName == null) blockName = Observe.blockName(s);
         if (s.isAir()) return new Outcome(true, started ? "broke " + blockName : "block is gone");
         if (!pl.isWithinBlockInteractionRange(pos, 0)) return new Outcome(false, "out of reach");
-        HitResult h = bot.aim(bot.aimPoint(pos));
+        HitResult h = bot.aimForMining(pos);
         if (!(h instanceof BlockHitResult bh) || h.getType() != HitResult.Type.BLOCK || !bh.getBlockPos().equals(pos)) {
             return new Outcome(false, "line of sight blocked: the crosshair is on " + ClientBot.describeHit(mc, h));
         }

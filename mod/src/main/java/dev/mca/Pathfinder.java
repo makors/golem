@@ -16,6 +16,7 @@ import java.util.*;
 public final class Pathfinder {
     private Pathfinder() {}
 
+    public record Edge(BlockPos from, BlockPos to) {}
     public record Result(List<BlockPos> path, boolean reached, int explored) {}
 
     private record Node(BlockPos pos, double g, double f, Node parent) {}
@@ -55,7 +56,9 @@ public final class Pathfinder {
         if (water(level, p)) return null;
         BlockState below = level.getBlockState(p.below());
         if (dangerous(below)) return "the floor " + p.below().toShortString() + " is " + Observe.blockName(below);
-        if (below.getCollisionShape(level, p.below()).isEmpty()) return "there is no floor at " + p.below().toShortString() + " (" + Observe.blockName(below) + ")";
+        var floor = below.getCollisionShape(level, p.below());
+        if (floor.max(Direction.Axis.Y) > 1) return "the floor is too tall to step onto (" + Observe.blockName(below) + ")";
+        if (floor.isEmpty()) return "there is no floor at " + p.below().toShortString() + " (" + Observe.blockName(below) + ")";
         return null;
     }
 
@@ -65,13 +68,15 @@ public final class Pathfinder {
         if (water(level, p)) return true; // swimming
         BlockState below = level.getBlockState(p.below());
         if (dangerous(below)) return false;
-        return !below.getCollisionShape(level, p.below()).isEmpty();
+        // A fence or wall rises into the feet cell. A normal jump cannot clear it.
+        var floor = below.getCollisionShape(level, p.below());
+        return !floor.isEmpty() && floor.max(Direction.Axis.Y) <= 1;
     }
 
     public interface Goal { boolean reached(BlockPos feet); }
 
     public static Result find(Level level, BlockPos start, BlockPos goal, double range, int maxNodes) {
-        return find(level, start, goal, feet -> Math.sqrt(feet.distSqr(goal)) <= range, maxNodes);
+        return find(level, start, goal, feet -> Math.sqrt(feet.distSqr(goal)) <= range, maxNodes, Set.of());
     }
 
     /** Goal: standing at feet, the eyes are within reach of the block and see it. */
@@ -86,7 +91,7 @@ public final class Pathfinder {
         };
     }
 
-    public static Result find(Level level, BlockPos start, BlockPos goal, Goal done, int maxNodes) {
+    public static Result find(Level level, BlockPos start, BlockPos goal, Goal done, int maxNodes, Set<Edge> blocked) {
         PriorityQueue<Node> open = new PriorityQueue<>(Comparator.comparingDouble(Node::f));
         Map<BlockPos, Double> best = new HashMap<>();
         Node startNode = new Node(start, 0, h(start, goal), null);
@@ -105,31 +110,32 @@ public final class Pathfinder {
             for (Direction d : Direction.Plane.HORIZONTAL) {
                 BlockPos side = n.pos.relative(d);
                 // same level
-                if (standable(level, side)) { push(open, best, n, side, water(level, side) ? 3 : 1, goal); continue; }
+                if (standable(level, side)) { push(open, best, blocked, n, side, water(level, side) ? 3 : 1, goal); continue; }
                 // jump up one (needs headroom above current position)
                 BlockPos up = side.above();
                 if (passable(level, n.pos.above(2)) && standable(level, up) && !water(level, n.pos)) {
-                    push(open, best, n, up, 2, goal); continue;
+                    push(open, best, blocked, n, up, 2, goal); continue;
                 } else if (water(level, n.pos) && standable(level, up)) {
-                    push(open, best, n, up, 2, goal); continue;
+                    push(open, best, blocked, n, up, 2, goal); continue;
                 }
                 // drop down up to 3
                 if (passable(level, side) && passable(level, side.above())) {
                     for (int k = 1; k <= 3; k++) {
                         BlockPos down = side.below(k);
                         if (!passable(level, down.above())) break;
-                        if (standable(level, down)) { push(open, best, n, down, 1 + k * 0.5, goal); break; }
+                        if (standable(level, down)) { push(open, best, blocked, n, down, 1 + k * 0.5, goal); break; }
                         if (!passable(level, down)) break;
                     }
                 }
             }
             // swim straight up
-            if (water(level, n.pos) && standable(level, n.pos.above())) push(open, best, n, n.pos.above(), 1.5, goal);
+            if (water(level, n.pos) && standable(level, n.pos.above())) push(open, best, blocked, n, n.pos.above(), 1.5, goal);
         }
         return new Result(unwind(closest), false, explored);
     }
 
-    private static void push(PriorityQueue<Node> open, Map<BlockPos, Double> best, Node from, BlockPos to, double cost, BlockPos goal) {
+    private static void push(PriorityQueue<Node> open, Map<BlockPos, Double> best, Set<Edge> blocked, Node from, BlockPos to, double cost, BlockPos goal) {
+        if (!blocked.isEmpty() && blocked.contains(new Edge(from.pos, to))) return;
         double g = from.g + cost;
         if (g < best.getOrDefault(to, Double.MAX_VALUE)) {
             best.put(to, g);

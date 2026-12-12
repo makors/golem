@@ -351,6 +351,7 @@ public abstract class Bot {
             h.addProperty("attacker", Observe.typeName(attacker));
             h.addProperty("attacker_id", attacker.getId());
         }
+        if (owner == Owner.MANUAL) events.emit("hurt", h);
         pendingHurts.add(h);
     }
 
