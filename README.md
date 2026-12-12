@@ -22,6 +22,8 @@ Set up https://github.com/makors/golem and build a cabin by the water.
 
 The agent can make a single move or write a Lua script that runs every game tick. In solo play, the world pauses while the agent thinks. Once a script starts, the game runs in real time.
 
+The built-in [cabin builder](docs/script-api.md#build-a-cabin) previews a site, counts supplies and resumes unfinished work. You can change the dimensions and materials without rewriting the script.
+
 If a script gets stuck, the agent can take control, try a fix and save the working code as a [skill](skills/). Those skills carry over to future sessions.
 
 <p align="center">

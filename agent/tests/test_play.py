@@ -48,6 +48,17 @@ class PlayTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(json.loads(r[0])["stopped_at"], 1)
                 act.assert_awaited_once()
 
+    async def test_cabin_tool(self):
+        with patch.object(m, "run_script", AsyncMock()) as run:
+            await m.build((-1, 70, 5), preview=True, materials={"walls": "oak_planks"})
+            source = run.await_args.args[1]
+            self.assertIn("origin={-1,70,5}", source)
+            self.assertIn("preview=true", source)
+            self.assertIn('walls="oak_planks"', source)
+            await m.build((0, 0, 0), materials={"walls": 'oak"}); stop()'})
+            await m.build((0, 0, 0), width=6)
+            run.assert_awaited_once()
+
     async def test_plan(self):
         blocks = [{"block": "oak_door", "open": "false"}, {"block": "air"}, {"unknown": True}]
         with patch.object(m, "call", AsyncMock(return_value=blocks)):

@@ -38,6 +38,7 @@ INSTRUCTIONS = """\
 You play survival Minecraft through a real client. Start with status. Spawn or respawn if needed.
 Use observe for inventory and surroundings, view_map for terrain, see for a screenshot. Coordinates are x east, y up, z south.
 Use act_sequence for short predictable chains. Actions report changes. Look tools, failed jobs and script check-ins normally include frames. Check builds with check_blocks and inspect the finished design with see.
+For cabins use build(preview=true) to check the site and supplies, then repeat with preview=false if the site is clear.
 For longer work check list_skills, run_skill or read script_api and run_script. Lua runs every tick. Use done/fail, wait_for_script, and save_skill for reusable work. Test risky scripts in test_in_arena.
 Manual actions take control if idle. To interrupt a script use take_control, then release_control to resume.
 Solo play pauses between manual steps. Human players and other active agents keep time running. Watch health, air, hunger and nightfall. Get wood, tools, food and shelter early.
@@ -309,6 +310,31 @@ async def _wait_script(wait_seconds: float) -> dict:
             return {"finished": False, "note": "check-in: the script is still running. Look at the frame and the log: if it looks right, wait_for_script again; if not, stop_script or take_control",
                     "script": log.get("script"), "ticks": log.get("ticks"), "recent_log": log.get("log", [])[-10:],
                     "events": _slim_events([x for x in seen if x["type"] != "status"]), "state": brief(st)}
+
+
+@mcp.tool()
+async def build(origin: tuple[int, int, int], blueprint: str = "cabin",
+                materials: dict[str, str] | None = None, width: int = 7, depth: int = 9,
+                preview: bool = False, supply: tuple[int, int, int] | None = None,
+                crafting_table: tuple[int, int, int] | None = None,
+                grove: tuple[int, int, int] | None = None, ramp: bool = True,
+                wait_seconds: float = 30) -> list:
+    """Build or resume a cabin from NW floor [x,y,z] toward +x,+z. Preview first for shortages/conflicts. Odd width 5–11, depth 5–15. Override floor/frame/walls/window/door/roof. Optional supply chest, crafting_table and grove (permits cutting logs within ±5 blocks per axis). Ramp needs 15 dirt north of west eave. Use wait_for_script until done."""
+    if blueprint != "cabin" or width not in range(5, 12, 2) or depth not in range(5, 16, 2):
+        return [err(ValueError("expected cabin, odd width 5–11 and odd depth 5–15"))]
+    entries = []
+    for key, value in (materials or {}).items():
+        if key not in {"floor", "frame", "walls", "window", "door", "roof"} or not re.fullmatch("[a-z0-9_]+", value):
+            return [err(ValueError("invalid cabin material"))]
+        entries.append(f'{key}="{value}"')
+    fields = ['blueprint="cabin"', f"width={width}", f"depth={depth}",
+              "materials={" + ",".join(entries) + "}", f"preview={str(preview).lower()}", f"ramp={str(ramp).lower()}"]
+    for name, point in (("origin", origin), ("supply", supply), ("crafting_table", crafting_table), ("grove", grove)):
+        if point is not None:
+            if len(point) != 3 or any(type(n) is not int for n in point):
+                return [err(ValueError("expected integer [x,y,z]"))]
+            fields.append(name + "={" + ",".join(map(str, point)) + "}")
+    return await run_script("cabin", "build({" + ",".join(fields) + "})", wait_seconds)
 
 
 @mcp.tool()

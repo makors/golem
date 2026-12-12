@@ -285,6 +285,27 @@ public final class LuaScript {
     private int argAfterXyz(Varargs a, int i) { return a.arg(i).istable() ? i + 1 : i + 3; }
 
     private void bindApi() {
+        // Load the bundled skill only when requested. It runs under the caller's normal sandbox and budget.
+        def("build", a -> {
+            try (var in = LuaScript.class.getResourceAsStream("/golem/cabin.lua")) {
+                if (in == null) throw new LuaError("missing cabin skill");
+                return g.load(new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8),
+                        "cabin").call().call(a.checktable(1));
+            } catch (java.io.IOException e) {
+                throw new LuaError(e);
+            }
+        });
+        def("blockInfo", a -> {
+            int[] c = xyz(a, 1);
+            BlockPos pos = new BlockPos(c[0], c[1], c[2]);
+            if (pos.distSqr(p().blockPosition()) > 32 * 32 || !p().level().hasChunkAt(pos)
+                    || p().level().isOutsideBuildHeight(pos)) return LuaValue.NIL;
+            var state = p().level().getBlockState(pos);
+            LuaTable info = new LuaTable();
+            info.set("block", Observe.blockName(state));
+            state.getValues().forEach((key, value) -> info.set(key.getName(), value.toString()));
+            return info;
+        });
         // events
         def("onTick", a -> { onTick.add(a.checkfunction(1)); return null; });
         def("onHurt", a -> { onHurt.add(a.checkfunction(1)); return null; });

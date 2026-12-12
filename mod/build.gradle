@@ -33,3 +33,12 @@ java { sourceCompatibility = JavaVersion.VERSION_21; targetCompatibility = JavaV
 
 // Stable output name for ./mca
 remapJar { archiveFileName = 'minecraft-agent-mod.jar' }
+
+// Exercise the bundled skill on LuaJ without starting Minecraft.
+tasks.register('cabinTest', JavaExec) {
+    classpath = configurations.compileClasspath.filter { it.name.startsWith('luaj-jse-') }
+    mainClass = 'lua'
+    workingDir = rootDir.parentFile
+    args '-e', 'local ok,why=pcall(dofile,"mod/src/test/lua/cabin.lua"); if not ok then print(why); os.exit(1) end'
+}
+check.dependsOn cabinTest

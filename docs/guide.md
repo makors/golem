@@ -95,6 +95,14 @@ Keep the offline server on loopback. It accepts player names without Microsoft a
 
 ## Faster play and verification
 
+For a [cabin](script-api.md#build-a-cabin), call the MCP tool `build` with a northwest floor position. Start with a preview.
+
+```json
+{"origin":[12,68,30],"preview":true,"materials":{"walls":"oak_planks","roof":"spruce_stairs"}}
+```
+
+Clear conflicts and stock materials, then repeat with `preview` set to `false`. Supply optional chest and crafting table coordinates to fetch and craft materials. The same call resumes unfinished work.
+
 For a few predictable actions, send one `act_sequence` call. For example, walk within reach of a crafting table, then craft a chest.
 
 ```json

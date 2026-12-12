@@ -17,6 +17,29 @@ local ok, err = mine(10, 64, -3)
 if not ok then log("can't mine: " .. err) end
 ```
 
+## Build a cabin
+
+Call `build` once at the top level. It registers its own tick handlers, handles positioning and placement, retries inaccessible cells once, then checks every planned cell. It ends with `done` or `fail`. Use the same options again to resume from the blocks already present.
+
+```lua
+build({
+  blueprint = "cabin",
+  origin = {12, 68, 30},
+  width = 7, depth = 9,
+  materials = {walls = "oak_planks", roof = "spruce_stairs"},
+  preview = true
+})
+```
+
+The MCP tool `build` accepts the same fields as JSON, with coordinate arrays instead of Lua tables. Both modes start a script, replacing any running script. Preview runs the clock briefly and checks the site and inventory without placing, gathering or opening containers. Check the blocked count before setting `preview = false`. Use `wait_for_script` during construction.
+
+- **Site.** The origin is the northwest floor block. Clear a level site with solid ground immediately below the floor. Width grows east (+x), depth south (+z). Use odd widths 5–11 and odd depths 5–15. The door faces along the east–west axis in the east wall. Leave the interior clear. The scan checks planned cells only, so it cannot guarantee access or support.
+- **Access.** The roof projects one block west and east. Keep the west eave clear for five blocks north of the house and allow room to walk alongside. The default ramp uses 15 dirt and the builder removes dirt it placed this run. After an interruption, older ramp blocks can remain. Set `ramp=false` if you already have roof access.
+- **Materials.** Defaults are `floor="cobblestone"`, `frame="oak_log"`, `walls="oak_planks"`, `window="glass"`, `door="oak_door"` and `roof="spruce_stairs"`. Walls also supply the ceiling and roof supports. Use solid full blocks for floor, frame and walls. The default shell checks 363 positions including both door halves. Interior furnishing and lighting are separate tasks.
+- **Supplies.** Optional `supply={x,y,z}` names a chest for finished materials, planks and logs. Set `crafting_table={x,y,z}` for door and stair recipes. The builder can craft standard wooden planks, stairs and doors from matching logs using unlocked recipes. Bring glass, stone, dirt and any special materials.
+- **Gathering.** Optional `grove={x,y,z}` permits cutting matching logs up to five blocks away on each axis, outside the footprint. Choose a dedicated patch without other builds. Reachable logs in that box are fair game. It does not distinguish a tree from a structure. Stay within 32 blocks of the site for verification.
+- **Recovery.** Damage, missing supplies, blocked cells or an unreachable placement can stop the build. Resolve the reported issue and rerun. Existing conflicting blocks are never automatically demolished. Check the result visually with `see`.
+
 ## Events
 
 | Function | Called |
@@ -65,6 +88,7 @@ Underwater, `self().air` counts down from 300 (15 s; it is 300 whenever you can 
 | `state()` | the full observation (as the `observe` tool shows it) |
 | `inventory()` | `{item = count, ...}` |
 | `count(item)` | number of that item (or `#tag`) |
+| `blockInfo(x, y, z)` | Loaded block name and state properties as strings, e.g. `{block="oak_door",open="false"}`. Nil outside 32 blocks or if unloaded. |
 | `blockAt(x, y, z)` | block name (`"air"`, `"stone"`, ...) |
 | `findBlocks(name, radius, max)` | nearest visible blocks: list of `{x, y, z, block, dist}` (radius ≤ 32; blocks fully hidden behind other blocks are not returned) |
 | `mobs([radius [, hostileOnly]])` | list of `{id, type, hostile, dist, x, y, z, health, in_reach}`, nearest first (default 16, hostile only) |
