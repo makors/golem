@@ -12,6 +12,8 @@ You’ll need Linux, Minecraft Java Edition and a [supported agent](docs/guide.m
 
 ## Quick start
 
+Send this prompt to your agent of choice:
+
 ```
 Set up https://github.com/makors/golem and build a cabin by the water.
 ```
