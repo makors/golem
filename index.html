@@ -76,9 +76,8 @@
     .section-head h2 { margin-bottom:0;font-size:clamp(34px,4.2vw,62px) }
     .section-head .lead { max-width:min(36ch,100%);flex:none }
     .replay { overflow:hidden;display:grid;grid-template-columns:1.8fr 1fr;align-items:stretch;position:relative;background:#0d1920;border-radius:var(--radius);box-shadow:0 0 0 1px #2a3a42,0 30px 80px #0004 }
-    .screen .outgoing { position:absolute;inset:0;margin:auto;pointer-events:none }
-    .screen { position:relative;display:grid;align-items:center;background:#02070a;overflow:hidden }
-    .screen img { display:block;height:auto;width:100%;aspect-ratio:16/9;image-rendering:pixelated }
+    .viewer { background:#02070a;display:grid;align-items:center;min-width:0 }
+    .viewer video { display:block;width:100%;aspect-ratio:16/9;accent-color:var(--mint) }
     .timeline { display:flex;flex-direction:column;justify-content:center;padding:clamp(20px,2.6vw,36px) }
     .frame { width:100%;text-align:left;position:relative;padding:12px 0 12px 28px;color:var(--muted);transition:color .18s;display:block }
     .frame:before { content:"";position:absolute;left:4px;top:0;bottom:0;width:1px;background:#344750 }
@@ -90,17 +89,8 @@
     .frame time { font:12px var(--text);font-variant-numeric:tabular-nums }
     .frame[aria-pressed=true] { color:var(--ink) }
     .frame[aria-pressed=true] time { color:var(--mint) }
-    .transport { display:flex;align-items:center;gap:16px;background:#101e25;border-top:1px solid var(--edge);padding:14px 20px;font:13px var(--text);font-variant-numeric:tabular-nums }
-    .transport button { width:36px;height:36px;justify-content:center;background:#22343c;border-radius:50% }
-    .transport button:hover { background:#2e454d }
-    .transport .track { flex:1;height:4px;background:#30454e;border-radius:4px }
-    .track i { display:block;width:25%;height:100%;background:var(--mint);border-radius:4px;transition:width .25s }
-    #playback { background:var(--mint);color:#0b1a1e }
-    #playback svg { fill:currentColor;stroke:none }
-    #playback[aria-pressed=false] rect,#playback[aria-pressed=true] path { display:none }
-    .viewer { overflow:hidden;display:flex;flex-direction:column;background:#02070a }
-    .viewer .screen { flex:1 }
     #note { font-size:15px;color:var(--muted);margin:16px 0 0;text-align:center;min-height:1.55em }
+    #note a, #note code { color:var(--mint) }
     /* Saved skills and the shared world */
     .lab { background:#dfeee4;color:#0d2623;padding-block:var(--space);--muted:#405e56;--mint:#266b54 }
     .lab a:hover { text-decoration:underline }
@@ -165,7 +155,7 @@
       .frame[aria-pressed=true] { background:#18352f;border-color:#427464 }
       .frame b { font-size:15px }
       .frame time { font-size:11px }
-      .transport { gap:10px;padding:10px 14px }
+
       #note { text-align:left;font-size:14px;min-height:4.65em }
       .bento,.coop { grid-template-columns:1fr;gap:16px }
       .players { margin:18px auto 4px }
@@ -183,8 +173,8 @@
       .title, .start { animation:arrive .5s cubic-bezier(.2,.7,.2,1) backwards }
       .start { animation-delay:.1s }
       .spark { position:absolute;pointer-events:none;background:#ffe7a6;width:3px;height:3px;box-shadow:0 0 8px #ffd677;animation:spark 6s ease-in-out infinite }
-      .copy, .transport button, .github { transition:background .2s,border-color .2s,transform .2s }
-      .copy:active, .transport button:active { transform:scale(.985) }
+      .copy, .github { transition:background .2s,border-color .2s,transform .2s }
+      .copy:active { transform:scale(.985) }
       .copy[data-ok] .tick path { stroke-dasharray:22;animation:check .32s ease-out }
       .copy[data-ok] + #feedback { animation:arrive .24s ease-out }
       .frame:after, summary:after { transition:transform .25s,background .25s,box-shadow .25s }
@@ -239,6 +229,7 @@
     <nav class="wrap" aria-label="Main">
       <a class="brand" href="#" aria-label="Golem home"><img src="docs/logo.svg" width="28" alt=""><img src="assets/golem/wordmark.svg" width="82" alt="Golem"></a>
       <div class="row">
+        <a href="#run">Watch</a>
         <a href="https://github.com/makors/golem/blob/main/docs/guide.md">Docs</a>
         <a class="github" href="https://github.com/makors/golem"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .7a11.6 11.6 0 0 0-3.7 22.6c.6.1.8-.3.8-.6v-2.2c-3.3.7-4-1.4-4-1.4-.6-1.4-1.4-1.7-1.4-1.7-1.1-.8.1-.8.1-.8 1.2.1 1.8 1.2 1.8 1.2 1.1 1.9 2.8 1.4 3.5 1.1.1-.8.4-1.4.8-1.7-2.6-.3-5.4-1.3-5.4-5.8 0-1.3.5-2.4 1.2-3.2-.1-.3-.5-1.5.1-3.2 0 0 1-.3 3.3 1.2a11 11 0 0 1 6 0C17.4 4.7 18.4 5 18.4 5c.6 1.7.2 2.9.1 3.2.8.8 1.2 1.9 1.2 3.2 0 4.5-2.8 5.5-5.4 5.8.5.4.9 1.2.9 2.3v3.2c0 .3.2.7.8.6A11.6 11.6 0 0 0 12 .7Z"/></svg>GitHub</a>
       </div>
@@ -251,7 +242,7 @@
   <main>
     <div class="start">
       <button id="quick-start" class="copy" aria-label="Copy the Golem setup prompt" title="Copy prompt" aria-describedby="prompt">
-        <span id="prompt">Set up https://github.com/<wbr>makors/<wbr>golem and build a cabin by the water.</span>
+        <span id="prompt">Set up https://github.com/<wbr>makors/<wbr>golem and send me the live view link before you build a cabin by the water.</span>
         <svg class="sheets" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h1"/></svg>
         <svg class="tick" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>
       </button>
@@ -261,31 +252,24 @@
       <section class="wrap chapter" aria-labelledby="run">
         <div class="section-head">
           <div>
-            <h2 id="run">Survive the first night.</h2>
+            <h2 id="run">Watch your agent play.</h2>
           </div>
-          <p class="lead">Four moments from an agent’s first 37 minutes in a new world.</p>
+          <p class="lead">Follow the build live in your browser. Here’s a 24-second timelapse from a real survival run.</p>
         </div>
         <div class="replay">
           <div class="viewer">
-            <div class="screen">
-              <img id="shot" src="docs/play-stone.jpg" width="640" height="360" loading="lazy" alt="A wooden pickaxe on an exposed stretch of stone">
-            </div>
-            <div class="transport">
-              <button id="playback" aria-label="Play slideshow" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M6 3v18l14-9z"/><rect x="5" y="4" width="5" height="16"/><rect x="14" y="4" width="5" height="16"/></svg></button>
-              <span id="position">01 / 04</span>
-              <div class="track"><i></i></div>
-              <button id="prev" aria-label="Previous screenshot"><svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
-              <button id="next" aria-label="Next screenshot"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
-            </div>
+            <video id="session" controls muted playsinline preload="none" poster="docs/survival.jpg" src="docs/survival.mp4" aria-label="Survival timelapse from the agent’s perspective" aria-describedby="note">
+              <a href="docs/survival.mp4">Download the timelapse</a>
+            </video>
           </div>
-          <div class="timeline" role="group" aria-label="Choose a moment">
-            <button class="frame" aria-pressed="true" data-shot="stone" data-alt="A wooden pickaxe on an exposed stretch of stone" data-note="With a wooden pickaxe and a crafting table, the agent starts mining stone."><time>Day 1 / 08:30</time><b>First tools</b></button>
-            <button class="frame" aria-pressed="false" data-shot="died" data-alt="The death screen after drowning" data-note="The mining script follows a vein of coal into a lake. The agent drowns and has to start over."><time>Day 1 / 14:00</time><b>A wrong turn</b></button>
-            <button class="frame" aria-pressed="false" data-shot="dusk" data-alt="The sun setting behind the trees" data-note="With daylight running out, the agent digs a room in the hillside and seals the entrance."><time>Day 1 / 18:30</time><b>Shelter at dusk</b></button>
-            <button class="frame" aria-pressed="false" data-shot="base" data-alt="A bed beside a furnace and crafting table" data-note="By morning the agent has survived the night. It gathers wool and makes a bed for the next one."><time>Day 2 / 10:15</time><b>A place to sleep</b></button>
+          <div class="timeline" role="group" aria-label="Play from chapter">
+            <button class="frame" aria-pressed="true" data-start="0"><time>00:00</time><b>Gather wood</b></button>
+            <button class="frame" aria-pressed="false" data-start="6"><time>00:06</time><b>Raise the walls</b></button>
+            <button class="frame" aria-pressed="false" data-start="12"><time>00:12</time><b>Fence the yard</b></button>
+            <button class="frame" aria-pressed="false" data-start="18"><time>00:18</time><b>Plant a garden</b></button>
           </div>
         </div>
-        <p id="note" aria-live="polite">With a wooden pickaxe and a crafting table, the agent starts mining stone.</p>
+        <p id="note">Once your game starts, open <a href="http://127.0.0.1:8101/">the local viewer</a> or run <code>./mca watch</code> to find your link.</p>
       </section>
 
       <section class="lab" aria-labelledby="skills">
@@ -339,10 +323,10 @@
             <p>In solo play, the world pauses between actions. When a script runs, time moves normally. With several agents, the world only pauses when all of them are idle.</p>
           </details>
           <details><summary>Can I watch it play?</summary>
-            <p>Yes. Open the local viewer at localhost:8101 to see the player’s screen and progress log. You can also turn the saved frames into a timelapse. See the <a href="https://github.com/makors/golem/blob/main/docs/guide.md#live-view">live view instructions</a>.</p>
+            <p>Yes. Run <code>./mca watch --open</code> on the game computer. Rewind recent frames, save a screenshot or jump back to live play. From another computer, use <code>./mca watch --ssh</code>. See the <a href="https://github.com/makors/golem/blob/main/docs/guide.md#live-view">viewer guide</a>.</p>
           </details>
           <details><summary>How much does a session cost?</summary>
-            <p>The game runs locally. Your agent’s cost depends on your model and plan. Claude Code reported $4.67 for the 37-minute survival run above. A time target is not a spending limit. Check <a href="https://github.com/makors/golem/blob/main/docs/guide.md#what-it-costs">costs and timing</a> before a long run.</p>
+            <p>The game runs locally. Your agent’s cost depends on your model and plan. Claude Code reported $4.67 for one 37-minute survival run. A time target is not a spending limit. Check <a href="https://github.com/makors/golem/blob/main/docs/guide.md#what-it-costs">costs and timing</a> before a long run.</p>
           </details>
         </div>
       </section>
@@ -365,7 +349,6 @@
     </div>
   </footer>
   <script>
-    const motion = matchMedia('(prefers-reduced-motion: no-preference)')
     const sky = document.querySelector('.sky')
     for (const [i, [left, top]] of [[9,65],[14,61],[19,76],[25,68],[70,73],[76,60],[82,68],[90,62]].entries()) {
       const spark = document.createElement('span')
@@ -397,61 +380,18 @@
       }, 2200)
     }
     const frames = [...document.querySelectorAll('.frame')]
-    const playback = document.querySelector('#playback')
-    const shot = document.querySelector('#shot')
-    let current = 0, slideshow
-    let request = 0
-    async function showFrame(index) {
-      current = (index + frames.length) % frames.length
-      const frame = frames[current]
-      const id = ++request
-      const image = new Image()
-      image.src = 'docs/play-' + frame.dataset.shot + '.jpg'
-      try { await image.decode() } catch {
-        if (id === request) {
-          play(false)
-          document.querySelector('#note').textContent = 'Screenshot unavailable. Select a moment to retry.'
-        }
-        return
-      }
-      if (id !== request) return
-      const note = document.querySelector('#note')
-      if (motion.matches && shot.complete && shot.src !== image.src) {
-        const old = shot.cloneNode()
-        old.removeAttribute('id')
-        old.alt = ''
-        old.className = 'outgoing'
-        shot.after(old)
-        old.animate([{opacity:1},{opacity:0}], {duration:280,easing:'ease-out'}).onfinish = () => old.remove()
-        note.animate([{opacity:.2,transform:'translateY(4px)'},{opacity:1,transform:'none'}], {duration:240})
-      }
-      frames.forEach(item => item.setAttribute('aria-pressed', item === frame))
-      shot.src = image.src
-      shot.alt = frame.dataset.alt
-      note.textContent = frame.dataset.note
-      document.querySelector('#position').textContent = '0' + (current + 1) + ' / 04'
-      document.querySelector('.track i').style.width = (current + 1) / frames.length * 100 + '%'
+    const video = document.querySelector('#session')
+    function syncChapter() {
+      const current = frames.filter(frame => +frame.dataset.start <= video.currentTime).pop()
+      frames.forEach(frame => frame.setAttribute('aria-pressed', frame === current))
     }
-    function play(active) {
-      clearInterval(slideshow)
-      playback.setAttribute('aria-pressed',active)
-      playback.setAttribute('aria-label',active ? 'Pause slideshow' : 'Play slideshow')
-      if (!active) return
-      if (current === frames.length - 1) showFrame(0)
-      slideshow = setInterval(() => {
-        showFrame(current + 1)
-        if (current === frames.length - 1) play(false)
-      }, 3500)
-    }
-    function choose(index) {
-      play(false)
-      showFrame(index)
-    }
-    frames.forEach((frame,i) => frame.onclick = () => choose(i))
-    playback.onclick = () => play(playback.getAttribute('aria-pressed') !== 'true')
-    document.querySelector('#prev').onclick = () => choose(current - 1)
-    document.querySelector('#next').onclick = () => choose(current + 1)
-    document.addEventListener('visibilitychange', () => { if (document.hidden) play(false) })
+    frames.forEach(frame => frame.onclick = async () => {
+      video.currentTime = Number(frame.dataset.start)
+      try { await video.play() } catch { video.controls = true }
+    })
+    video.ontimeupdate = syncChapter
+    video.onseeked = syncChapter
+    document.addEventListener('visibilitychange', () => { if (document.hidden) video.pause() })
   </script>
 </body>
 </html>

@@ -1,5 +1,8 @@
 package dev.mca.client;
 
+import com.google.gson.JsonObject;
+import com.google.gson.Gson;
+import java.util.LinkedHashMap;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
@@ -34,18 +37,16 @@ import java.util.concurrent.atomic.AtomicInteger;
 final class LiveView {
     private LiveView() {}
 
-    static final String PAGE = """
-            <!doctype html><meta name=viewport content="width=device-width"><title>Golem · Live view</title>
-            <style>body{margin:0;background:#14171c;color:#f1f4eb;font:13px ui-monospace,monospace}
-            img{display:block;width:100%;height:72vh;object-fit:contain;background:#000;image-rendering:pixelated}
-            header{display:flex;align-items:center;gap:10px;padding:6px 10px;background:#263932}
-            b{color:#98efbb}#s{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}pre{margin:0;padding:8px 10px;height:calc(28vh - 30px);overflow:auto;white-space:pre-wrap}</style>
-            <img src=stream onerror="setTimeout(()=>this.src='stream?'+Date.now(),2000)"><header>
-            <svg width="16" height="16" viewBox="0 0 64 64" fill="#f1f4eb" aria-hidden="true">
-            <path d="M32 1 57 14.5 45 21 32 14 16 23V43L32 52 49 43V36L32 45 21 39 60 18V48L32 63 4 48V16Z"/>
-            </svg><b>Golem</b><span id=s>connecting</span></header><pre id=l></pre>
-            <script>setInterval(()=>fetch('status').then(r=>r.text()).then(t=>{const a=t.split('\\n');s.textContent=a.shift();l.textContent=a.reverse().join('\\n')}).catch(()=>s.textContent='offline'),1000)</script>
-            """;
+    // Only this client session's last 120 timelapse frames are accessible over HTTP.
+    private static final LinkedHashMap<Long, byte[]> history = new LinkedHashMap<>();
+    private static final Gson JSON = new Gson();
+    private static volatile boolean enabled;
+
+    static synchronized void remember(byte[] jpeg) {
+        if (!enabled) return;
+        history.put(System.currentTimeMillis(), jpeg);
+        if (history.size() > 120) history.pollFirstEntry();
+    }
 
     static final AtomicInteger viewers = new AtomicInteger();
     static final AtomicBoolean inFlight = new AtomicBoolean();
@@ -67,7 +68,10 @@ final class LiveView {
             http.createContext("/", LiveView::page);
             http.createContext("/stream", LiveView::stream);
             http.createContext("/status", LiveView::statusText);
+            http.createContext("/session", LiveView::session);
+            http.createContext("/history/", LiveView::historyFrame);
             http.start();
+            enabled = true;
             ScheduledExecutorService tick = Executors.newSingleThreadScheduledExecutor(r -> daemon(r, "mca-view-capture"));
             tick.scheduleAtFixedRate(() -> { try { capture(); } catch (Throwable t) { warn(t); inFlight.set(false); } }, 0, 1000 / fps, TimeUnit.MILLISECONDS);
             McaMod.LOG.info("live view on http://{}/", addr);
@@ -76,12 +80,84 @@ final class LiveView {
         }
     }
 
+    static void send(HttpExchange x, String type, byte[] body) throws IOException {
+        if (body == null) { x.sendResponseHeaders(404, -1); x.close(); return; }
+        x.getResponseHeaders().set("Content-Type", type);
+        x.getResponseHeaders().set("Cache-Control", "no-store");
+        x.getResponseHeaders().set("X-Content-Type-Options", "nosniff");
+        x.sendResponseHeaders(200, body.length);
+        try (OutputStream o = x.getResponseBody()) { o.write(body); }
+    }
+
     static void page(HttpExchange x) throws IOException {
-        if (!x.getRequestURI().getPath().equals("/")) { x.sendResponseHeaders(404, -1); x.close(); return; }
-        byte[] b = PAGE.getBytes(StandardCharsets.UTF_8);
-        x.getResponseHeaders().set("Content-Type", "text/html; charset=utf-8");
-        x.sendResponseHeaders(200, b.length);
-        try (OutputStream o = x.getResponseBody()) { o.write(b); }
+        String path = x.getRequestURI().getPath();
+        String type = switch (path) {
+            case "/" -> "text/html; charset=utf-8";
+            case "/logo.svg", "/wordmark.svg" -> "image/svg+xml";
+            case "/geist.woff2" -> "font/woff2";
+            default -> null;
+        };
+        if (type == null) { send(x, null, null); return; }
+        try (var in = LiveView.class.getResourceAsStream("/watch" + (path.equals("/") ? "/index.html" : path))) {
+            send(x, type, in == null ? null : in.readAllBytes());
+        }
+    }
+
+    static void historyFrame(HttpExchange x) throws IOException {
+        byte[] frame = null;
+        try {
+            long id = Long.parseLong(x.getRequestURI().getPath().substring("/history/".length()));
+            synchronized (LiveView.class) { frame = history.get(id); }
+        } catch (NumberFormatException ignored) {}
+        send(x, "image/jpeg", frame);
+    }
+
+    static void session(HttpExchange x) throws IOException {
+        JsonObject data;
+        try {
+            data = ClientMod.bridge.onServer(() -> {
+                JsonObject state = new JsonObject();
+                state.addProperty("name", ClientMod.bot.name);
+                Minecraft mc = Minecraft.getInstance();
+                LocalPlayer p = mc.player;
+                if (p != null && mc.level != null) {
+                    long t = mc.level.getDayTime();
+                    state.addProperty("day", t / 24000 + 1);
+                    state.addProperty("time", String.format("%02d:%02d", (t / 1000 + 6) % 24, (t % 1000) * 60 / 1000));
+                    state.addProperty("health", Math.ceil(p.getHealth()));
+                    state.addProperty("food", p.getFoodData().getFoodLevel());
+                    state.addProperty("pos", p.blockPosition().toShortString());
+                    state.addProperty("frozen", mc.level.tickRateManager().isFrozen());
+                    state.addProperty("dead", p.isDeadOrDying());
+                    var bot = ClientMod.bot;
+                    state.addProperty("activity", switch (bot.owner) {
+                        case SCRIPT -> bot.script == null ? "Running script" : bot.script.name;
+                        case MANUAL -> "Manual control";
+                        default -> "Waiting for a script";
+                    });
+                }
+                state.addProperty("action", ClientMod.bot.lastAction);
+                return state;
+            });
+        } catch (Exception e) { x.sendResponseHeaders(503, -1); x.close(); return; }
+        synchronized (LiveView.class) { data.add("frames", JSON.toJsonTree(history.keySet())); }
+        data.add("events", JSON.toJsonTree(progress()));
+        send(x, "application/json", JSON.toJson(data).getBytes(StandardCharsets.UTF_8));
+    }
+
+    static List<String> progress() throws IOException {
+        Path file = Paths.get(McaMod.env("MCA_LOG_DIR", "agent-logs")).resolve("progress.log");
+        if (!Files.exists(file)) return List.of();
+        // Bound polling cost even after a long game.
+        try (var f = new java.io.RandomAccessFile(file.toFile(), "r")) {
+            long length = f.length();
+            long offset = Math.max(0, length - 32768);
+            f.seek(offset);
+            byte[] bytes = new byte[(int) (length - offset)];
+            f.readFully(bytes);
+            var lines = new String(bytes, StandardCharsets.UTF_8).lines().skip(offset > 0 ? 1 : 0).toList();
+            return lines.subList(Math.max(0, lines.size() - 40), lines.size());
+        }
     }
 
     /** Grab the framebuffer on the render thread, convert there (cheap), JPEG-encode on another thread. */
@@ -163,12 +239,8 @@ final class LiveView {
 
     /** Plain text: the status line, then the last 40 progress-log lines (oldest first). Polled by the page every second. */
     static void statusText(HttpExchange x) throws IOException {
-        StringBuilder sb = new StringBuilder(status());
-        Path file = Paths.get(McaMod.env("MCA_LOG_DIR", "agent-logs")).resolve("progress.log");
-        if (Files.exists(file)) {
-            List<String> all = Files.readAllLines(file, StandardCharsets.UTF_8);
-            for (String l : all.subList(Math.max(0, all.size() - 40), all.size())) sb.append('\n').append(l);
-        }
+        StringBuilder sb = new StringBuilder(ClientMod.bridge.onServer(LiveView::status));
+        for (String line : progress()) sb.append('\n').append(line);
         byte[] b = sb.toString().getBytes(StandardCharsets.UTF_8);
         x.getResponseHeaders().set("Content-Type", "text/plain; charset=utf-8");
         x.getResponseHeaders().set("Cache-Control", "no-store");

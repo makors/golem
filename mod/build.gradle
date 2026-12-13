@@ -23,7 +23,12 @@ dependencies {
 }
 
 processResources {
-	def version = project.version
+	from('../assets/fonts') {
+        include 'geist.woff2', 'geist-OFL.txt'
+        into 'watch'
+    }
+    from(files('../docs/logo.svg', '../assets/golem/wordmark.svg')) { into 'watch' }
+    def version = project.version
 	inputs.property "version", version
 	filesMatching("fabric.mod.json") { expand "version": version }
 }

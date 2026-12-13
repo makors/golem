@@ -18,7 +18,10 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Literal
 
-from mcp.server.mcpserver import Image, MCPServer
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from mcp.server.mcpserver import Image
 
 from .feedback import compact, needs_frame
 
@@ -41,7 +44,6 @@ Solo play pauses between scripts. Humans and other active players keep time movi
 Verify results with observe. End unattended sessions with stop(report=..., goal_complete=true) only after success.
 """
 
-mcp = MCPServer("minecraft-agent", instructions=INSTRUCTIONS)
 
 
 # ----------------------------------------------------------------- bridge
@@ -80,6 +82,7 @@ async def call(path: str, body: dict | None = None, timeout: float = 60.0, base:
 
 
 async def frame(width: int = FRAME_WIDTH) -> Image | None:
+    from mcp.server.mcpserver import Image
     """What the player sees right now (JPEG), or None if the client cannot give a frame."""
     try:
         data = await asyncio.to_thread(_raw, f"/frame?width={width}&format=jpeg")
@@ -286,7 +289,6 @@ async def _with_frame(res: dict) -> list:
     return [out(compact(res) if COMPACT else res)] + ([img] if img else [])
 
 
-@mcp.tool()
 async def wait(wait_seconds: float = 60) -> list:
     """Wait (at most 60 s, then you get a check-in) for the running script to end. Returns its result, or its recent log and the state if it is still running, with a frame on failures and check-ins."""
     try:
@@ -389,7 +391,6 @@ async def write_report(markdown: str, goal_complete: bool = False) -> str:
     return out({"saved": str(p)})
 
 
-@mcp.tool()
 async def observe(view: Literal["status", "full", "screen", "map", "events", "blocks", "items", "check"] = "status",
                   name: str = "", radius: int = 6, width: int = 640,
                   plan: list[tuple[int, int, int, str]] | None = None) -> list:
@@ -408,7 +409,6 @@ async def observe(view: Literal["status", "full", "screen", "map", "events", "bl
     return [await {"status": status, "full": full_state, "events": get_events}[view]()]
 
 
-@mcp.tool()
 async def run(source: str = "", skill: str = "", wait_seconds: float = 30,
               arena: bool = False, mobs: list[dict] | None = None, kit: list[str] | None = None) -> list:
     """Run temporary Lua or a saved skill. Replaces the active script unless arena=true. Wait up to 60s. Example source: sleep(4); return self().health"""
@@ -424,7 +424,6 @@ async def run(source: str = "", skill: str = "", wait_seconds: float = 30,
     return await run_script(skill or "temporary", source, wait_seconds)
 
 
-@mcp.tool()
 async def stop(report: str = "", goal_complete: bool = False) -> str:
     """Interrupt the script. Optionally save a final report. Set goal_complete only after verification to prevent unattended restarts."""
     if goal_complete and not report.strip():
@@ -435,7 +434,6 @@ async def stop(report: str = "", goal_complete: bool = False) -> str:
     return result
 
 
-@mcp.tool()
 async def skills(action: Literal["list", "read", "save"] = "list", name: str = "",
                  source: str = "", description: str = "") -> str:
     """List shared Lua skills, read one by name, or save reusable source with a description."""
@@ -448,7 +446,6 @@ async def skills(action: Literal["list", "read", "save"] = "list", name: str = "
     return await save_skill(name, description, source)
 
 
-@mcp.tool()
 async def docs(topic: str = "") -> str:
     """Read the Lua API. Optionally filter by section or function name, e.g. movement, build, craft."""
     text = API_DOC.read_text()
@@ -462,6 +459,12 @@ async def docs(topic: str = "") -> str:
 
 
 def main() -> None:
+    # Shell calls share the same handlers without loading the MCP SDK on every turn.
+    from mcp.server.mcpserver import MCPServer
+
+    mcp = MCPServer("minecraft-agent", instructions=INSTRUCTIONS)
+    for handler in (observe, run, wait, stop, skills, docs):
+        mcp.tool()(handler)
     mcp.run("stdio")
 
 

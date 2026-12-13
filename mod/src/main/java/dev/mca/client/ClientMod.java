@@ -120,6 +120,7 @@ public final class ClientMod implements ClientModInitializer {
                     Path dir = framesDir().resolve(LocalDateTime.now().format(DateTimeFormatter.ISO_LOCAL_DATE));
                     Files.createDirectories(dir);
                     Files.write(dir.resolve(LocalDateTime.now().format(FRAME_TS) + ".jpg"), jpg);
+                    LiveView.remember(jpg);
                 } catch (Throwable t2) {
                     McaMod.LOG.warn("timelapse frame failed: {}", t2.toString());
                 } finally { framing = false; }

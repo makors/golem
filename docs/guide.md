@@ -13,32 +13,42 @@
 
 ## Quick start
 
-This example uses Claude Code. For another CLI, use the [matching connect and play commands](#pick-your-agent) below. The setup flag accepts the [Minecraft EULA](https://aka.ms/MinecraftEULA).
+Start in a Linux terminal or have your agent run these commands. The [Minecraft EULA](https://aka.ms/MinecraftEULA) must be accepted by the person setting up the game before running the setup command.
 
 ```bash
 git clone https://github.com/makors/golem
 cd golem
+./mca doctor                  # check tools and systemd without installing anything
 ./mca setup --accept-eula     # download the game, build the mod and install user services
-./mca start                   # start the server and wait for the client to join
-./mca connect claude          # register this player's MCP tools with Claude Code
+./mca start                   # start the server and wait for the player to join
+./mca watch                   # print the private viewer link
 ```
 
-For unattended play, give the agent a goal and a time in hours. The default is four hours.
+Open the link before the first move. Minecraft runs on a virtual display in the background. If you see **World paused**, the solo game is waiting for a script.
+
+### Play from the current conversation
+
+Any agent that can run shell commands on the game host can play immediately. Ask it to read the [Lua API](script-api.md), run `./mca observe` and write a short Lua script for the first task. Try this from the checkout to see the player turn and look around.
 
 ```bash
-./mca play "survive the first night, then get stone tools and build a shelter" 4
-./mca status
+./mca observe
+./mca observe map
+./mca run <<'LUA'
+for yaw = 0, 350, 10 do
+  look(yaw, 10)
+  sleep(2)
+end
+return "Looked around"
+LUA
 ```
 
-Open **[the live view](http://localhost:8101)** to watch. The agent runs in a systemd user service, so you can close the terminal. Use `./mca halt` to end the run early. [Check costs and timing](#what-it-costs) before a long run.
+Use `./mca run path/to/script.lua` for a file. The command checks in after 30 seconds by default. If it returns `"finished":false`, the script is still playing. Use `./mca wait` to follow it, `./mca frame` for a screenshot, or `./mca halt` to release the player. Use `./mca observe blocks oak_log --radius 16` for a targeted search.
 
-For an interactive game instead, start `claude` after connecting and tell it:
+### Connect an agent or leave it playing
 
-```
-Use your Minecraft tools to gather wood, build a shelter and survive the first night.
-```
+To use native MCP tools, register your [agent CLI](#pick-your-agent) once, then open a session with those tools loaded. For example, run `./mca connect claude`, launch Claude Code and ask it to gather wood and build a shelter.
 
-Run `./mca help` for common commands. Golem keeps the original `minecraft-agent` identifier for MCP tools and systemd services.
+For unattended play, [review permissions](#pick-your-agent) and [costs](#what-it-costs) first. Then run `./mca play --agent claude "Build a cabin by the water" 1` for a one-hour target. The player runs in a user service. Closing the browser or terminal lets it continue. Use `./mca halt` to end the run early and `./mca stop` to shut down the game and viewer.
 
 ## Pick your agent
 
@@ -59,13 +69,11 @@ For another MCP client, register `./mca mcp` as a stdio server.
 
 ## Live view
 
-Open **http://localhost:8101** for the live view: the agent's screen as it plays, what it's doing, and the progress log as it's written. It's one small page with an MJPEG stream.
+Open [127.0.0.1:8101](http://127.0.0.1:8101/) or run `./mca watch --open` on the game computer. Use `./mca --body Codex#1 watch` to look up another player’s link. The read-only viewer shows the player’s perspective, health, food, coordinates and recent activity. It works without a Cloudflare account or a public stream.
 
-The page listens on localhost. From another computer, tunnel it over SSH:
+Drag the slider to inspect the latest 120 saved frames from this client session. **Go live** returns to the stream. The activity list and player stats stay current as you rewind. Use the camera button to save the displayed frame. Closing the tab stops live video capture while regular timelapse recording continues.
 
-```bash
-ssh -L 8101:localhost:8101 you@the-box     # then open http://localhost:8101
-```
+On a remote host, run `./mca watch --ssh you@host`. Copy the printed SSH command to your own computer, keep it running and open the printed loopback URL there. Substitute the same SSH destination you normally use. Keep the viewer private because activity can include chat.
 
 Run `./mca join` for [multiplayer instructions](#join-the-server).
 

@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Golem · Watch</title>
+<link rel="icon" href="logo.svg">
+<style>
+@font-face{font-family:Geist;src:url(geist.woff2);font-weight:100 900;font-display:swap}
+*{box-sizing:border-box}
+:root{color-scheme:dark;--mint:#a3f4cb;--muted:#a3b7bf;--line:#26363f}
+html{background:#080f14}body{min-height:100vh;margin:0;background:linear-gradient(#10232d,transparent 460px),#080f14;color:#f1f4eb;font:15px/1.5 Geist,sans-serif;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+main{width:min(1440px,93%);margin:auto;padding-bottom:32px}
+header,.row,footer,button,.brand{display:flex;align-items:center;gap:12px}
+header{height:86px;justify-content:space-between}
+.brand{gap:6px}
+.brand img{height:24px}
+.brand img:first-child{height:28px}
+button{color:inherit;font:inherit;background:none;cursor:pointer;justify-content:center;border:0;padding:8px;border-radius:7px;min-height:40px}
+button:hover{background:#26363f}
+button:focus-visible,input:focus-visible{outline:2px solid var(--mint)}
+button:disabled{cursor:default;color:var(--muted);background:transparent}
+button svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#join{border:1px solid #445760;padding:7px 15px;font-size:14px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) clamp(280px,24vw,360px);gap:24px}
+section,aside{min-width:0}
+#player,aside{border:1px solid var(--line);background:#101c23;border-radius:14px;overflow:hidden}
+#player:fullscreen{border:0;border-radius:0;display:flex;flex-direction:column}
+.stage{background:#03070a;aspect-ratio:16/9;position:relative;flex:1;min-height:0}
+.stage img{position:absolute;width:100%;height:100%;object-fit:contain;image-rendering:pixelated}
+[hidden]{display:none!important}
+#message{position:absolute;inset:0;background:#070f14dd;display:grid;place-content:center;text-align:center;padding:16px;text-wrap:balance}
+.controls{padding:9px 14px;gap:7px}
+#live{color:var(--mint);font-weight:550;gap:7px;font-size:14px}
+#live:before{content:'';width:7px;height:7px;background:currentColor;border-radius:50%}
+#live:enabled{background:#213c39}
+input{flex:1;min-width:40px;height:26px;cursor:pointer;accent-color:var(--mint)}
+input:disabled{opacity:.35;cursor:default}
+#stamp{font-size:13px;color:var(--muted)}
+footer{justify-content:space-between;flex-wrap:wrap;margin:18px 2px}
+h1,h2,p{margin:0}
+h1{font-size:22px;font-weight:580;letter-spacing:-.04em}
+h2{font-weight:560;font-size:17px}
+#state{font-size:14px;color:var(--muted);overflow-wrap:anywhere}
+#stats{font-size:14px;gap:18px;flex-wrap:wrap}
+#stats b{font-weight:500}
+#hp:before{content:'♥';color:#ff9282;margin-right:6px}
+#food:before{content:'Food ';color:var(--muted)}
+#pos{color:var(--muted)}
+aside{display:flex;flex-direction:column;align-self:start}
+aside .row{justify-content:space-between;padding:18px 20px;border-bottom:1px solid var(--line)}
+#clock{color:var(--mint);font-size:13px}
+ol{list-style:none;margin:0;padding:0 20px;height:clamp(330px,39vw,590px);overflow:auto;scrollbar-width:thin;scrollbar-color:#40515a transparent}
+li{padding:14px 0;border-bottom:1px solid var(--line);font-size:14px;overflow-wrap:anywhere}
+time{display:block;font-size:12px;color:var(--muted);margin-bottom:4px}
+li:first-child time{color:var(--mint)}
+dialog{max-width:min(420px,92vw);color:inherit;background:#101c23;border:1px solid #40515a;border-radius:14px;padding:25px}
+dialog::backdrop{background:#03070ab0}
+dialog p{color:var(--muted);margin:12px 0}
+dialog button{background:#24373e;padding-inline:18px}
+@media(max-width:900px){.layout{display:block}header{height:68px}ol{height:auto;max-height:420px}#stats{gap:13px}.controls{padding:6px;gap:2px}#stamp{font-size:12px}footer{margin-block:15px 21px}}
+</style>
+<main>
+<header>
+<div class="brand"><img src="logo.svg" alt=""><img src="wordmark.svg" alt="Golem"></div>
+<button id="join">Join world</button>
+</header>
+<div class="layout">
+<section>
+<div id="player">
+<div class="stage">
+<img id="feed" alt="First-person Minecraft view">
+<img id="past" hidden alt="Saved Minecraft frame">
+<div id="message" role="status">Connecting to Minecraft…</div>
+</div>
+<div class="row controls">
+<button id="live" disabled>Live</button>
+<input type="range" min="0" max="0" value="0" disabled aria-label="Rewind through saved frames" title="Rewind through saved frames">
+<span id="stamp"></span>
+<button id="save" title="Save screenshot" aria-label="Save screenshot" disabled><svg viewBox="0 0 24 24"><path d="M3 6h4l2-3h6l2 3h4v14H3z"/><circle cx="12" cy="13" r="4"/></svg></button>
+<button id="expand" title="Fullscreen" aria-label="Fullscreen"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6"/></svg></button>
+</div>
+</div>
+<footer>
+<div><h1 id="name">Player</h1><p id="state" role="status"></p></div>
+<div class="row" id="stats" hidden><b id="hp"></b><b id="food"></b><span id="pos"></span></div>
+</footer>
+</section>
+<aside><div class="row"><h2>Live activity</h2><span id="clock"></span></div>
+<ol id="events"><li>Waiting for the first action…</li></ol></aside>
+</div>
+<dialog id="instructions">
+<h2>Play alongside your agent</h2>
+<p>In Minecraft Java Edition 1.21.11, choose Multiplayer → Direct Connection. Use a different player name.</p>
+<p>On the same computer, enter <strong>127.0.0.1:25565</strong>. On another computer, run <code>./mca join</code> on the host for SSH instructions.</p>
+<p>The world keeps running while you’re connected.</p>
+<form method="dialog"><button>Got it</button></form>
+</dialog>
+</main>
+<script>
+const $ = id => document.getElementById(id)
+const feed = $('feed'), past = $('past'), seek = document.querySelector('input'), live = $('live')
+let frames = [], selected = null, retry, lastEvents = '', connected = false
+function notice(text) {
+  $('message').textContent = text
+  $('message').hidden = !text
+  $('save').disabled = !!text
+}
+function stream() {
+  clearTimeout(retry)
+  if (!document.hidden && !selected) feed.src = 'stream?' + Date.now()
+}
+feed.onload = () => { if (!selected) notice('') }
+feed.onerror = () => {
+  if (selected || document.hidden) return
+  notice('Reconnecting to the live view…')
+  clearTimeout(retry)
+  retry = setTimeout(stream, 2200)
+}
+past.onload = () => { if (selected) notice('') }
+past.onerror = () => { if (selected) notice('Frame expired. Choose another frame or return to Live.') }
+function timeline() {
+  seek.disabled = !frames.length
+  seek.max = frames.length
+  seek.value = selected ? Math.max(0, frames.indexOf(selected)) : frames.length
+  live.disabled = !selected
+  live.textContent = selected ? 'Go live' : connected ? 'Live' : 'Waiting'
+  $('stamp').textContent = selected ? new Date(selected).toLocaleTimeString([], {hour12:false}) : ''
+  seek.setAttribute('aria-valuetext', selected ? $('stamp').textContent : 'Live')
+}
+function choose(id) {
+  selected = id || null
+  feed.hidden = !!selected
+  past.hidden = !selected
+  if (selected) {
+    feed.removeAttribute('src')
+    past.src = 'history/' + selected
+  } else {
+    notice('Returning to live view…')
+    stream()
+  }
+  timeline()
+}
+seek.oninput = () => choose(frames[seek.value])
+live.onclick = () => choose(null)
+$('save').onclick = () => {
+  const img = selected ? past : feed
+  const canvas = document.createElement('canvas')
+  canvas.width = img.naturalWidth
+  canvas.height = img.naturalHeight
+  canvas.getContext('2d').drawImage(img, 0, 0)
+  const a = document.createElement('a')
+  a.download = 'golem-' + (selected || Date.now()) + '.png'
+  a.href = canvas.toDataURL()
+  a.click()
+}
+$('join').onclick = () => $('instructions').showModal()
+$('expand').hidden = !document.fullscreenEnabled
+$('expand').onclick = () => document.fullscreenElement ? document.exitFullscreen() : $('player').requestFullscreen()
+function activity(lines) {
+  const items = lines.filter(line => !line.includes('] control -> ') && !line.includes('] status: ')).reverse()
+  const key = items.join('\n')
+  if (lastEvents === key) return
+  lastEvents = key
+  const list = $('events')
+  list.replaceChildren()
+  for (const line of items) {
+    const entry = document.createElement('li'), time = document.createElement('time')
+    const match = line.match(/^(.{16}) \[(.*?)\] (.*)$/)
+    time.textContent = match ? match[2] || match[1] : ''
+    entry.append(time, (match ? match[3] : line).replace(/^NOTE: /,''))
+    list.append(entry)
+  }
+  if (!items.length) list.textContent = 'Waiting for the first action…'
+}
+async function refresh() {
+  if (document.hidden) return
+  try {
+    const response = await fetch('session', {signal:AbortSignal.timeout(6000)})
+    if (!response.ok) throw Error()
+    const s = await response.json()
+    connected = !!s.day
+    $('name').textContent = s.name
+    $('stats').hidden = !connected
+    $('clock').textContent = connected ? 'Day ' + s.day + ' · ' + s.time : ''
+    $('hp').textContent = s.health
+    $('food').textContent = s.food
+    $('pos').textContent = s.pos
+    $('state').textContent = !connected ? 'Joining world…' : s.dead ? 'Waiting to respawn' :
+      (s.frozen ? 'World paused · ' : '') + s.activity + (s.action && !s.frozen ? ' · ' + s.action : '')
+    frames = s.frames
+    timeline()
+    activity(s.events)
+    if (!selected && feed.naturalWidth) notice('')
+  } catch {
+    connected = false
+    $('state').textContent = 'Client offline. Retrying…'
+    $('stats').hidden = true
+    $('clock').textContent = ''
+    timeline()
+    if (!selected) notice('Waiting for the client. Run ./mca start if it stopped.')
+  }
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) feed.removeAttribute('src')
+  else { stream(); refresh() }
+})
+stream()
+refresh()
+setInterval(refresh, 1500)
+</script>
+</html>

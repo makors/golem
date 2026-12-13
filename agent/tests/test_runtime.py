@@ -13,7 +13,8 @@ from mca_agent.mcp_server import ROOT
 class RuntimeTests(unittest.IsolatedAsyncioTestCase):
     @asynccontextmanager
     async def session(self):
-        params = StdioServerParameters(command=str(ROOT / "mca"), args=["mcp"])
+        params = StdioServerParameters(command=str(ROOT / "mca"), args=["mcp"],
+            env={"MCA_CLIENT_PORT": os.getenv("MCA_CLIENT_PORT", "25581")})
         async with stdio_client(params) as streams, ClientSession(*streams) as client:
             self.client = client
             await client.initialize()

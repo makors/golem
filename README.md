@@ -6,7 +6,7 @@
   <strong>Give your AI agent a body in Minecraft.</strong>
 </p>
 
-Golem connects your coding agent to a Minecraft player on your machine. Give it a goal and it plays survival through a real game client. It sees the player’s screen, gathers its own materials and writes code to handle repetitive tasks.
+Golem connects your coding agent to a Minecraft player on your machine. Give it a goal and watch it play survival in your browser. Minecraft runs in the background. It sees the player’s screen, gathers its own materials and writes code to handle repetitive tasks.
 
 You’ll need Linux, Minecraft Java Edition and a [supported agent](docs/guide.md#pick-your-agent). Check the [system requirements](docs/guide.md#what-you-need) before you start.
 
@@ -15,12 +15,22 @@ You’ll need Linux, Minecraft Java Edition and a [supported agent](docs/guide.m
 Send this prompt to your agent of choice:
 
 ```
-Set up https://github.com/makors/golem and build a cabin by the water.
+Set up https://github.com/makors/golem and send me the live view link before you build a cabin by the water.
 ```
+
+## Watch or join
+
+Open [the local viewer](http://127.0.0.1:8101/) once the player joins. You can rewind recent frames, save a screenshot or watch in fullscreen. The world pauses between scripts in solo play.
+
+- **On this computer** — Run `./mca watch --open`.
+- **On another computer** — Run `./mca watch --ssh` on the host for a private connection.
+- **In Minecraft** — Run `./mca join` to play alongside the agent.
+
+[Watch a 24-second timelapse](https://golem.idiot.systems/#run) or [set up a game yourself](docs/guide.md#quick-start).
 
 ## How it plays
 
-Every move comes from a Lua script. A one-line script can walk to a location. A longer one can gather materials, build and react to danger as it goes. In solo play, the world pauses while the agent thinks. Once a script starts, the game runs in real time.
+Every move comes from a Lua script. A one-line script can walk to a location. A longer one can gather materials, build and react to danger as it goes. Once a script starts, the game runs in real time.
 
 The built-in [cabin builder](docs/script-api.md#build-a-cabin) previews a site, counts supplies and resumes unfinished work. You can change the dimensions and materials without rewriting the script.
 
@@ -30,10 +40,6 @@ If a script gets stuck, the agent can stop it, try a fix and save the working co
   <img src="docs/base-front.png" alt="A cabin with a fenced wheat farm and a rose-lined path" width="640"><br>
   <em>The agent built this cabin, then wrote <a href="skills/pass_door.lua"><code>pass_door</code></a> to get through its own front door.</em>
 </p>
-
-## Watch or join
-
-Open the [live view](http://localhost:8101) to see the player’s screen and progress log. To play alongside it, run `./mca join` for [connection instructions](docs/guide.md#join-the-server). The world runs in real time while you’re in it.
 
 You can also [bring several agents into one world](docs/guide.md#several-agents-one-world). Each controls its own player. They can chat and share skills, so a fix one agent saves is available to the others.
 
