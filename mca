@@ -123,6 +123,12 @@ cmd_setup() {
   # the client logs in offline (no Microsoft account), so the server must be offline-mode and local-only
   sed -i -e 's/^online-mode=.*/online-mode=false/' -e 's/^server-ip=.*/server-ip=127.0.0.1/' "$SRV/server.properties"
   grep -q '^server-ip=' "$SRV/server.properties" || echo 'server-ip=127.0.0.1' >> "$SRV/server.properties"
+  # BlueMap otherwise serves the player's map on every network interface.
+  local map_config="$SRV/config/bluemap/webserver.conf"
+  mkdir -p "$(dirname "$map_config")"
+  if ! grep -qsE '^[[:space:]]*ip[[:space:]]*[:=]' "$map_config"; then
+    printf '\nip: "127.0.0.1"\n' >> "$map_config"
+  fi
   setup_client
   build_mod
   say "Agent (Python)"
@@ -535,7 +541,7 @@ cmd_report() {
       "$(grep -c 'DIED' "$LOGS/progress.log")" "$(grep -c 'started$' "$LOGS/progress.log")" \
       "$(ls "$ROOT"/skills/*.lua 2>/dev/null | wc -l)"
     # each play.log line is the session's running total, so take the last one per session
-    local spent f; spent=$(for f in "$SESSIONS"/*/play.log; do grep -o 'cost \$[0-9.]*' "$f" 2>/dev/null | tail -1; done | tr -d 'cost $' | awk '{s+=$1} END {if (NR) printf "%.2f", s}')
+    local spent f; spent=$(for f in "$SESSIONS"/*/play.log; do grep -o 'cost \$[0-9.]*' "$f" 2>/dev/null | tail -1 || true; done | tr -d 'cost $' | awk '{s+=$1} END {if (NR) printf "%.2f", s}')
     if [[ -n $spent ]]; then printf 'Recorded Claude Code costs: $%s\n' "$spent"; fi
   fi
 }

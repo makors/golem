@@ -64,7 +64,7 @@
     #prompt { min-width:0;text-wrap:balance;overflow-wrap:anywhere }
     .consent { display:flex;align-items:center;justify-content:center;gap:8px;margin:14px auto 0;font-size:14px;color:var(--muted) }
     .consent input { width:16px;height:16px;accent-color:var(--mint);cursor:pointer }
-    .consent a { text-decoration:underline;text-underline-offset:3px }
+    .consent a { display:inline;text-decoration:underline;text-underline-offset:3px }
     #feedback { position:absolute;top:calc(100% + 8px);width:100%;text-align:center;font-size:14px;color:var(--muted) }
     .copy[data-ok] + #feedback { color:var(--mint) }
     /* Session viewer */
@@ -93,7 +93,7 @@
     .frame[aria-pressed=true] { color:var(--ink) }
     .frame[aria-pressed=true] time { color:var(--mint) }
     #note { font-size:15px;color:var(--muted);margin:16px 0 0;text-align:center;min-height:1.55em }
-    #note a, #note code { color:var(--mint) }
+    #note a, #note code { display:inline;color:var(--mint) }
     /* Saved skills and the shared world */
     .lab { background:#dfeee4;color:#0d2623;padding-block:var(--space);--muted:#405e56;--mint:#266b54 }
     .lab a:hover { text-decoration:underline }
