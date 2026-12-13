@@ -13,9 +13,9 @@ class LauncherTests(unittest.TestCase):
         self.home = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.run_dir = self.home / "run"
 
-    def invoke(self, *args):
+    def invoke(self, *args, viewer="127.0.0.1:8101"):
         env = dict(os.environ, HOME=str(self.home), MCA_RUN=str(self.run_dir),
-                   MCA_CLIENT_PORT="0", MCA_BODY="")
+                   MCA_CLIENT_PORT="0", MCA_BODY="", MCA_VIEW_ADDR=viewer)
         return subprocess.run([ROOT / "mca", *args], env=env, capture_output=True,
                               text=True, timeout=5)
 
@@ -23,6 +23,16 @@ class LauncherTests(unittest.TestCase):
         result = self.invoke("up")
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("MinecraftEULA", result.stderr)
+        self.assertFalse(self.run_dir.exists())
+
+    def test_only_local_viewer_addresses(self):
+        for addr in ("0.0.0.0:8101", "192.168.1.10:8101", "localhost.example:8101",
+                     "127.0.0.1:0", "127.0.0.1:65536"):
+            for command in ("watch", "up"):
+                result = self.invoke(command, viewer=addr)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("local only", result.stderr)
+                self.assertNotIn(addr, result.stdout)
         self.assertFalse(self.run_dir.exists())
 
     def test_help_is_read_only(self):

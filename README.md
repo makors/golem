@@ -12,18 +12,17 @@ You’ll need Linux, Minecraft Java Edition and a [supported agent](docs/guide.m
 
 ## Quick start
 
-Copy the prompt from [Golem](https://golem.idiot.systems/) or paste this into your coding agent. It handles setup and starts playing in the same conversation. Confirm the [Minecraft EULA](https://aka.ms/MinecraftEULA) before installation.
+Copy the prompt from [Golem](https://golem.idiot.systems/) or paste this into your coding agent. Confirm the [Minecraft EULA](https://aka.ms/MinecraftEULA) before installation.
 
 ```
-Set up https://github.com/makors/golem and send me the live view link before you build a cabin by the water.
+Set up https://github.com/makors/golem locally. Send me the localhost viewer link, tell me what you can do, then wait for my first goal before playing.
 ```
 
 ## Watch or join
 
-Open [the local viewer](http://127.0.0.1:8101/) once the player joins. You can rewind recent frames, save a screenshot or watch in fullscreen. The world pauses between scripts in solo play.
+Your agent sends a local link, suggests a few things it can do and waits for you. Open the link on the computer running Minecraft, then give your first goal in the same chat. You can rewind recent frames, save a screenshot or watch in fullscreen. The world pauses between scripts in solo play.
 
 - **On this computer** — Run `./mca watch --open`.
-- **On another computer** — Run `./mca watch --ssh` on the host for a private connection.
 - **In Minecraft** — Run `./mca join` to play alongside the agent.
 
 [Watch a 24-second timelapse](https://golem.idiot.systems/#run) or [set up a game yourself](docs/guide.md#quick-start).

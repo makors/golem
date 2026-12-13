@@ -13,7 +13,9 @@
 
 ## Quick start
 
-Copy the prompt from [Golem](https://golem.idiot.systems/) into your coding agent. It can clone the project, set up the game and play from the same conversation. If you’ve already accepted the Minecraft EULA, tick the box before copying to tell your agent. Otherwise it should ask first.
+Copy the prompt from [Golem](https://golem.idiot.systems/) into your coding agent on the computer where you want to play. If you’ve already accepted the Minecraft EULA, tick the box before copying to tell your agent. Otherwise it should ask first.
+
+The agent sets up Minecraft, sends you a localhost viewer link and suggests a few things it can do. Open the link on that computer. The player waits until you give a goal in the same conversation.
 
 For manual setup, use a Linux terminal. The [Minecraft EULA](https://aka.ms/MinecraftEULA) must be accepted by the person setting up the game before running the setup command.
 
@@ -23,7 +25,7 @@ cd golem
 ./mca up --accept-eula --open
 ```
 
-On a remote machine omit `--open`. The command prints the viewer link. On subsequent visits, use `./mca up` to rejoin your existing world and `./mca brief` to catch up. Use `./mca doctor` for a read-only setup check. Minecraft runs on a virtual display in the background. If you see **World paused**, the solo game is waiting for a script.
+Omit `--open` to just print the local viewer link. On subsequent visits, use `./mca up` to rejoin your existing world and `./mca brief` to catch up. Use `./mca doctor` for a read-only setup check. Minecraft runs on a virtual display in the background. If you see **World paused**, the solo game is waiting for a script.
 
 ### Play from the current conversation
 
@@ -74,7 +76,7 @@ Open [127.0.0.1:8101](http://127.0.0.1:8101/) or run `./mca watch --open` on the
 
 Drag the slider to inspect the latest 120 saved frames from this client session. **Go live** returns to the stream. The activity list and player stats stay current as you rewind. Use the camera button to save the displayed frame. Closing the tab stops live video capture while regular timelapse recording continues.
 
-On a remote host, run `./mca watch --ssh you@host`. Copy the printed SSH command to your own computer, keep it running and open the printed loopback URL there. Substitute the same SSH destination you normally use. Keep the viewer private because activity can include chat.
+The viewer binds to `127.0.0.1`. The link always points to the device where you open it. Setup does not create a tunnel or publish a stream. Keep the viewer private because activity can include chat.
 
 Run `./mca join` for [multiplayer instructions](#join-the-server).
 

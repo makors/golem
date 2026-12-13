@@ -63,13 +63,12 @@ final class LiveView {
         int fps = Math.max(1, Math.min(30, Integer.parseInt(McaMod.env("MCA_VIEW_FPS", "15"))));
         try {
             int colon = addr.lastIndexOf(':');
-            HttpServer http = HttpServer.create(new InetSocketAddress(addr.substring(0, colon), Integer.parseInt(addr.substring(colon + 1))), 16);
+            if (colon < 0 || !List.of("127.0.0.1", "localhost").contains(addr.substring(0, colon))) {
+                throw new IllegalArgumentException("Use 127.0.0.1:PORT for the local viewer");
+            }
+            HttpServer http = HttpServer.create(new InetSocketAddress("127.0.0.1", Integer.parseInt(addr.substring(colon + 1))), 16);
             http.setExecutor(Executors.newCachedThreadPool(r -> daemon(r, "mca-view")));
-            http.createContext("/", LiveView::page);
-            http.createContext("/stream", LiveView::stream);
-            http.createContext("/status", LiveView::statusText);
-            http.createContext("/session", LiveView::session);
-            http.createContext("/history/", LiveView::historyFrame);
+            http.createContext("/", LiveView::serve);
             http.start();
             enabled = true;
             ScheduledExecutorService tick = Executors.newSingleThreadScheduledExecutor(r -> daemon(r, "mca-view-capture"));
@@ -77,6 +76,32 @@ final class LiveView {
             McaMod.LOG.info("live view on http://{}/", addr);
         } catch (Exception e) {
             McaMod.LOG.error("could not start the live view on {}", addr, e);
+        }
+    }
+
+    static void serve(HttpExchange x) throws IOException {
+        // A local reverse proxy can reach loopback too. Do not serve forwarded requests.
+        var headers = x.getRequestHeaders();
+        String host = headers.getFirst("Host");
+        int port = x.getLocalAddress().getPort();
+        if (!(("127.0.0.1:" + port).equals(host) || ("localhost:" + port).equalsIgnoreCase(host))
+                || headers.containsKey("Forwarded") || headers.containsKey("X-Forwarded-For")
+                || headers.containsKey("X-Forwarded-Host") || headers.containsKey("Tailscale-User-Login")) {
+            x.sendResponseHeaders(403, -1);
+            x.close();
+            return;
+        }
+        x.getResponseHeaders().set("Cross-Origin-Resource-Policy", "same-origin");
+        x.getResponseHeaders().set("X-Frame-Options", "DENY");
+        String path = x.getRequestURI().getPath();
+        switch (path) {
+            case "/stream" -> stream(x);
+            case "/status" -> statusText(x);
+            case "/session" -> session(x);
+            default -> {
+                if (path.startsWith("/history/")) historyFrame(x);
+                else page(x);
+            }
         }
     }
 
