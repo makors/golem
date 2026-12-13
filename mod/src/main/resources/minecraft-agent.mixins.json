@@ -3,6 +3,6 @@
   "minVersion": "0.8",
   "package": "dev.mca.client.mixin",
   "compatibilityLevel": "JAVA_21",
-  "client": ["LocalPlayerMixin", "GameModeMixin", "DeathScreenAccess", "PlayerInfoMixin", "FramerateMixin"],
+  "client": ["LocalPlayerMixin", "GameModeMixin", "DeathScreenAccess", "PlayerInfoMixin", "FramerateMixin", "WindowMixin"],
   "injectors": { "defaultRequire": 1 }
 }

@@ -3,6 +3,11 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# Native desktop clients render into a hidden window in the logged-in session.
+if [[ $OSTYPE == darwin* || $OSTYPE == msys* || ${MCA_DESKTOP:-} == 1 ]]; then
+  command -v uv >/dev/null || { echo "Golem needs uv. Install it for this user and run ./mca doctor." >&2; exit 1; }
+  exec uv run --quiet --python 3.12 --script "$ROOT/server/desktop.py" "$@"
+fi
 RUN="${MCA_RUN:-$ROOT/run}"
 SRV="$RUN/server"
 CLI="$RUN/client"
