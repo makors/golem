@@ -62,7 +62,10 @@
     .copy[data-ok] svg { color:var(--mint) }
     .copy[data-ok] .sheets,.copy:not([data-ok]) .tick { display:none }
     #prompt { min-width:0;text-wrap:balance;overflow-wrap:anywhere }
-    #feedback { position:absolute;top:calc(100% + 10px);width:100%;text-align:center;font-size:14px;color:var(--muted) }
+    .consent { display:flex;align-items:center;justify-content:center;gap:8px;margin:14px auto 0;font-size:14px;color:var(--muted) }
+    .consent input { width:16px;height:16px;accent-color:var(--mint);cursor:pointer }
+    .consent a { text-decoration:underline;text-underline-offset:3px }
+    #feedback { position:absolute;top:calc(100% + 8px);width:100%;text-align:center;font-size:14px;color:var(--muted) }
     .copy[data-ok] + #feedback { color:var(--mint) }
     /* Session viewer */
     .story { --space:clamp(68px,7.5vw,108px);overflow:clip }
@@ -247,6 +250,7 @@
         <svg class="tick" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>
       </button>
       <p id="feedback" role="status"></p>
+      <div class="consent"><input id="eula" type="checkbox"><span><label for="eula">I’ve accepted the </label><a href="https://aka.ms/MinecraftEULA" target="_blank" rel="noopener">Minecraft EULA</a></span></div>
     </div>
     <div class="story">
       <section class="wrap chapter" aria-labelledby="run">
@@ -357,6 +361,16 @@
       sky.append(spark)
     }
     const promptText = document.querySelector('#prompt')
+    const originalPrompt = promptText.innerHTML
+    const eula = document.querySelector('#eula')
+    function updatePrompt() {
+      promptText.innerHTML = originalPrompt
+      if (eula.checked) promptText.append(' I’ve accepted the Minecraft EULA.')
+      copy.removeAttribute('data-ok')
+      feedback.textContent = ''
+    }
+    eula.addEventListener('change', updatePrompt)
+    window.addEventListener('pageshow', updatePrompt)
     const copy = document.querySelector('.copy')
     const feedback = document.querySelector('#feedback')
     let timer

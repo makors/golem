@@ -54,7 +54,8 @@ fetch() { # name url sha256 dest_dir
   local name=$1 url=$2 sha=$3 dir=$4
   if [[ -f "$dir/$name" ]] && echo "$sha  $dir/$name" | sha256sum -c --status; then return; fi
   echo "  downloading $name"
-  curl -sfL -o "$dir/$name.part" "$url"
+  curl -fsSL --retry 3 --connect-timeout 15 -o "$dir/$name.part" "$url" ||
+    die "Download failed for $name. Check your connection and rerun ./mca setup"
   echo "$sha  $dir/$name.part" | sha256sum -c --status || die "checksum mismatch for $name"
   mv "$dir/$name.part" "$dir/$name"
 }
@@ -102,7 +103,11 @@ setup_client() {
 
 cmd_setup() {
   local accept=0
-  for a in "$@"; do [[ $a == --accept-eula ]] && accept=1; done
+  for a in "$@"; do [[ $a == --accept-eula ]] || die "usage: ./mca setup [--accept-eula]"; accept=1; done
+  [[ $accept == 1 ]] || grep -qsx 'eula=true' "$SRV/eula.txt" ||
+    die "Review https://aka.ms/MinecraftEULA first. If you accept, run ./mca up --accept-eula"
+  [[ -z $BODY ]] || die "Run setup without --body"
+  check_tools
   mkdir -p "$SRV/mods" "$RUN/sessions"
   say "Java"; java_bin >/dev/null; "$(java_bin)" -version 2>&1 | head -1
   say "Server files ($MC_VERSION, Fabric $FABRIC_LOADER)"
@@ -151,6 +156,9 @@ After=$UNIT.service
 
 [Service]
 Environment=PATH=$PATH
+Environment=MCA_VIEW_ADDR=$VIEW_ADDR
+Environment=MCA_CLIENT_PORT=$CLIENT_PORT
+Environment=MCA_RUN=$RUN
 Environment=MCA_BOT_NAME=$BOT_NAME
 ${MCA_DISPLAY:+Environment=MCA_DISPLAY=$MCA_DISPLAY}
 ExecStart=$ROOT/server/client.sh
@@ -196,7 +204,7 @@ wait_ready() {
   die "server did not come up; see ./mca logs"
 }
 
-cmd_doctor() {
+check_tools() {
   local failures=0 tool
   for tool in git curl python3 uv uvx systemctl; do
     if ! command -v "$tool" >/dev/null; then
@@ -223,8 +231,35 @@ cmd_doctor() {
     if command -v "$tool" >/dev/null; then echo "  $tool"; fi
   done
   if (( failures )); then echo "See docs/guide.md for setup requirements."; return 1; fi
-  if [[ ! -f "$CLI/mods/minecraft-agent-mod.jar" ]]; then
-    echo "Tools ready. Review the Minecraft EULA in docs/guide.md before setup."
+}
+
+installed() {
+  [[ -f "$CLI/mods/minecraft-agent-mod.jar" && -f "$SRV/mods/minecraft-agent-mod.jar" &&
+     -f "$SRV/fabric-server-launch.jar" && -f "$RUN/rcon-password" ]] &&
+    grep -qsx 'eula=true' "$SRV/eula.txt" &&
+    grep -Fqsx "WorkingDirectory=$SRV" "$HOME/.config/systemd/user/$UNIT.service" &&
+    grep -Fqsx "ExecStart=$ROOT/server/client.sh" "$HOME/.config/systemd/user/minecraft-agent-client.service"
+}
+
+cmd_up() {
+  local open=0 arg setup=()
+  for arg in "$@"; do
+    case $arg in
+      --open) open=1 ;;
+      --accept-eula) setup=(--accept-eula) ;;
+      *) die "usage: ./mca up [--accept-eula] [--open]" ;;
+    esac
+  done
+  if ! installed; then cmd_setup "${setup[@]}"; fi
+  cmd_start
+  if (( open )); then cmd_watch --open; fi
+  echo "Ready. Inspect the player with ./mca${BODY:+ --body $BODY} observe"
+}
+
+cmd_doctor() {
+  check_tools
+  if ! installed; then
+    echo "Setup needed. Review https://aka.ms/MinecraftEULA and run ./mca up --accept-eula if you agree."
   elif systemctl --user is-active -q "$CLIENT_UNIT"; then
     cmd_watch
   else
@@ -259,6 +294,7 @@ cmd_watch() {
 }
 
 cmd_start() {
+  installed || die "Setup incomplete for this checkout. Run ./mca doctor"
   [[ -f "$RUN/skins/$BOT_NAME.png" ]] || cmd_skin claude >/dev/null
   systemctl --user start "$UNIT"
   echo "starting server..."; wait_ready
@@ -381,6 +417,7 @@ cmd_stop() {
 }
 
 cmd_status() {
+  if ! installed; then echo "Setup incomplete for this checkout. Run ./mca doctor"; return 0; fi
   if systemctl --user is-active -q "$CLIENT_UNIT" 2>/dev/null; then watch_link; fi
   printf 'server: %s\n' "$(systemctl --user is-active "$UNIT" || true)"
   printf 'client: %s %s\n' "$(systemctl --user is-active "$CLIENT_UNIT" || true)" "$(client_get /client 2 || true)"
@@ -425,23 +462,41 @@ cmd_skin() {
 cmd_play() {
   local agent=${MCA_AGENT:-claude}
   if [[ ${1:-} == --agent ]]; then agent=${2:?--agent needs claude, codex, opencode or devin}; shift 2; fi
-  local goal=${1:-}; local hours=${2:-4}
-  [[ -n $goal ]] || die 'usage: ./mca [--body Name] play [--agent claude|codex|opencode|devin] "<goal>" [hours]'
+  local goal=${1:-} duration=${2-4h} seconds
+  [[ -n $goal && $goal != -* && $# -le 2 ]] || die 'usage: ./mca play [--agent NAME] "goal" [15m|1h]'
+  seconds=$(python3 - "$duration" <<'PY'
+import re, sys
+from decimal import Decimal
+m = re.fullmatch(r'([0-9]+(?:[.][0-9]+)?|[.][0-9]+)([mh]?)', sys.argv[1])
+if not m:
+    sys.exit(1)
+seconds = int(Decimal(m[1]) * (60 if m[2] == "m" else 3600))
+if not 1 <= seconds <= 2**31 - 1:
+    sys.exit(1)
+print(seconds)
+PY
+  ) || die "Use a positive duration such as 15m, 1h or 0.5 (hours)"
+  [[ $duration == *[mh] ]] || duration+=h
   command -v "$agent" >/dev/null || die "$agent is not installed"
   case "$agent" in claude|codex|opencode|devin) ;; *) die "play supports claude, codex, opencode and devin" ;; esac
   if ! systemctl --user is-active -q "$UNIT"; then cmd_start
   elif ! systemctl --user is-active -q "$CLIENT_UNIT"; then cmd_start_client
   fi
   systemctl --user is-active -q "$PLAY_UNIT" && die "already playing; ./mca halt first"
-  local dir; dir="$SESSIONS/$(date +%Y-%m-%d_%H%M)"; mkdir -p "$dir"
+  local dir; mkdir -p "$SESSIONS"
+  dir=$(mktemp -d "$SESSIONS/$(date +%Y-%m-%d_%H%M%S).XXXXXX")
+  printf '%s\n' "$goal" > "$dir/goal"
+  echo "$duration" > "$dir/duration"
   echo "$goal" > "$GOALF"
   systemctl --user reset-failed "$PLAY_UNIT" 2>/dev/null || true
   echo "$agent" > "$dir/agent"
   cmd_skin "$agent" >/dev/null
   systemd-run --user --quiet --unit="$PLAY_UNIT" --setenv=PATH="$PATH" --setenv=HOME="$HOME" \
+    --property="RuntimeMaxSec=${seconds}s" --property="ExecStopPost=\"$ROOT/server/play.sh\" --cleanup" \
+    --setenv=MCA_CLIENT_PORT="$CLIENT_PORT" \
     --setenv=MCA_AGENT="$agent" --setenv=MCA_MCP_NAME="$MCP_NAME" --setenv=MCA_BOT_NAME="$BOT_NAME" \
-    ${MCA_MODEL:+--setenv=MCA_MODEL="$MCA_MODEL"} "$ROOT/server/play.sh" "$goal" "$hours" "$dir"
-  say "$agent is playing $BOT_NAME for up to $hours h"
+    ${MCA_MODEL:+--setenv=MCA_MODEL="$MCA_MODEL"} "$ROOT/server/play.sh" "$goal" "$seconds" "$dir" "$duration"
+  say "$agent is playing $BOT_NAME for up to $duration"
   watch_link
   echo "Stop the agent with ./mca${BODY:+ --body $BODY} halt"
 }
@@ -451,9 +506,29 @@ cmd_halt() {
   curl -s -XPOST -d "{\"why\":\"./mca halt\"}" http://127.0.0.1:$CLIENT_PORT/script/stop >/dev/null 2>&1 || true   # world freezes once nobody controls the player
 }
 
+cmd_brief() {
+  local reports=("$REPORTS"/*.md) report rows
+  report=${reports[-1]}
+  if [[ -s $GOALF ]]; then printf "Last unattended goal: "; head -c 500 "$GOALF"; echo; fi
+  if [[ -f $report ]]; then
+    echo "Latest saved report ($report, may be from an earlier session)"
+    tail -c 1200 "$report"; echo
+  fi
+  if [[ -r $LOGS/progress.log ]]; then
+    rows=$(tail -c 32768 "$LOGS/progress.log" | grep -vE '\] (status:|control )' | tail -6 || true)
+    if [[ -n $rows ]]; then echo "Recent activity"; echo "$rows" | cut -c1-220; fi
+  fi
+  if systemctl --user is-active -q "$CLIENT_UNIT" && installed; then
+    watch_link
+    "$ROOT/mca" ${BODY:+--body "$BODY"} observe
+  else
+    echo "Offline. Run ./mca${BODY:+ --body $BODY} up to play."
+  fi
+}
+
 cmd_report() {
   local r; r=$(ls -1 "$REPORTS"/*.md 2>/dev/null | tail -1 || true)
-  if [[ -n $r ]]; then say "Report: $r"; cat "$r"; else echo "no report yet (Claude writes one with write_report)"; fi
+  if [[ -n $r ]]; then say "Report: $r"; cat "$r"; else echo "No report yet. An agent can save one with the stop tool."; fi
   if [[ -f "$LOGS/progress.log" ]]; then
     echo; say "Progress log (last 30 lines of $LOGS/progress.log)"; tail -30 "$LOGS/progress.log"
     echo; printf 'deaths: %s   scripts run: %s   skills: %s\n' \
@@ -461,7 +536,7 @@ cmd_report() {
       "$(ls "$ROOT"/skills/*.lua 2>/dev/null | wc -l)"
     # each play.log line is the session's running total, so take the last one per session
     local spent f; spent=$(for f in "$SESSIONS"/*/play.log; do grep -o 'cost \$[0-9.]*' "$f" 2>/dev/null | tail -1; done | tr -d 'cost $' | awk '{s+=$1} END {if (NR) printf "%.2f", s}')
-    [[ -n $spent ]] && printf 'Claude Code cost of ./mca play runs so far: $%s (a run stopped with ./mca halt is not counted)\n' "$spent"
+    if [[ -n $spent ]]; then printf 'Recorded Claude Code costs: $%s\n' "$spent"; fi
   fi
 }
 
@@ -476,7 +551,13 @@ cmd_reset() {
 
 cmd_frame() { # save what the agent sees right now
   local out=${1:-$RUN/frame.png}
-  client_get "/frame?width=${2:-1280}" 15 > "$out" || die "no frame (is the client up? ./mca status)"
+  local tmp
+  tmp=$(mktemp "$out.XXXXXX") || die "Cannot save to $out"
+  if ! client_get "/frame?width=${2:-1280}" 15 > "$tmp" || [[ ! -s $tmp ]]; then
+    rm -f "$tmp"
+    die "No frame. Check ./mca status and start the game with ./mca up"
+  fi
+  mv -fT "$tmp" "$out"
   echo "$out"
 }
 
@@ -507,18 +588,24 @@ cmd_help() {
   cat <<EOF
 Golem · Minecraft for coding agents
 
+./mca up [--open]           start or rejoin your world, optionally open the viewer
+                            add --accept-eula on first setup after reviewing https://aka.ms/MinecraftEULA
 ./mca doctor                check local tools and installation before setup
 ./mca setup --accept-eula   download server, build the mod, install services
 ./mca start | stop | status
+./mca brief                 catch up on the goal, last report, activity and current player
 ./mca observe [status|full|map|items|blocks NAME]   inspect without taking a turn
+./mca docs [topic]          look up a Lua function or section
+./mca skills [name]         list reusable scripts or read one
+./mca run --skill NAME      run a saved script
 ./mca run [file.lua]        run a Lua script from a file or standard input
 ./mca wait                  get the latest script result or wait for a check-in
 ./mca watch [--open]        print the viewer link or open it in a browser
 ./mca watch --ssh [user@host]  show how to watch a remote game privately
 ./mca join [user@host]      show local and remote connection instructions
 ./mca evaluate [--tokens] [file]  analyze a Claude transcript (default latest)
-./mca play [--agent claude|codex|opencode|devin] "<goal>" [hours]
-                            an agent plays unattended (headless), default Claude Code, 4 h
+./mca play [--agent claude|codex|opencode|devin] "<goal>" [duration]
+                            unattended, e.g. 15m or 1h (default Claude Code, 4h)
 ./mca halt                  stop the agent, keep the server up (solo play pauses)
 ./mca connect <agent>       give claude, codex, opencode or devin the MCP tools for this body
 ./mca body add <agent>      another body in the same world, named Codex#1, Codex#2, ...; list | remove <Name>
@@ -536,7 +623,12 @@ EOF
 
 sub=${1:-help}; shift || true
 case "$sub" in
-  doctor|watch|setup|start|stop|status|join|cmd|logs|reset|help|play|halt|report|frame|timelapse|skin) "cmd_$sub" "$@" ;;
+  --help|-h) cmd_help; exit 0 ;;
+  observe|run|wait|docs|skills) ;;
+  *) if [[ ${1:-} == --help || ${1:-} == -h ]]; then cmd_help; exit 0; fi ;;
+esac
+case "$sub" in
+  up|brief|doctor|watch|setup|start|stop|status|join|cmd|logs|reset|help|play|halt|report|frame|timelapse|skin) "cmd_$sub" "$@" ;;
   evaluate)
     export PYTHONPATH="$ROOT/agent"
     if [[ ${1:-} == --tokens ]]; then
@@ -544,7 +636,7 @@ case "$sub" in
     else
       python3 -m mca_agent.evaluate "${1:-$SESSIONS}"
     fi ;;
-  observe|run|wait) export MCA_CLIENT_BRIDGE="http://127.0.0.1:$CLIENT_PORT" MCA_ACTION_FRAMES=off
+  docs|skills|observe|run|wait) export MCA_CLIENT_BRIDGE="http://127.0.0.1:$CLIENT_PORT" MCA_ACTION_FRAMES=off
        exec uv run --quiet --project "$ROOT/agent" python -m mca_agent.cli "$sub" "$@" ;;
   mcp) export MCA_CLIENT_BRIDGE="http://127.0.0.1:$CLIENT_PORT" MCA_REPORTS="$REPORTS"   # stdio MCP server for any agent
        exec uv run --quiet --directory "$ROOT/agent" mca-mcp ;;

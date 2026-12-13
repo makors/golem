@@ -10,6 +10,13 @@ from . import mcp_server as game
 
 
 async def execute(args):
+    if args.command == "docs":
+        return await game.docs(" ".join(args.topic))
+    if args.command == "skills":
+        if args.name:
+            return game._skill_path(args.name).read_text(encoding="utf-8")
+        items = json.loads(await game.skills())
+        return "\n".join(f"{s['name']:22} {s['description'][:90]}" for s in items) or "No saved skills."
     if args.command == "observe":
         if args.view == "blocks" and not args.name:
             raise ValueError("provide a block name, e.g. ./mca observe blocks oak_log")
@@ -25,7 +32,10 @@ async def execute(args):
         game._cursor["seq"] = starts[-1] if starts else batch["last"]
         return (await game.wait(args.wait))[0]
 
-    if args.file == "-":
+    if getattr(args, "skill", None):
+        name = args.skill
+        source = game._skill_path(name).read_text(encoding="utf-8")
+    elif args.file == "-":
         if sys.stdin.isatty():
             raise ValueError("pass a Lua file or pipe a script to ./mca run")
         name, source = "temporary", sys.stdin.read()
@@ -45,6 +55,8 @@ async def execute(args):
 def main():
     parser = argparse.ArgumentParser(prog="./mca")
     commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("docs").add_argument("topic", nargs="*")
+    commands.add_parser("skills").add_argument("name", nargs="?")
     read = commands.add_parser("observe")
     read.add_argument(
         "view",
@@ -55,7 +67,9 @@ def main():
     read.add_argument("name", nargs="?", default="")
     read.add_argument("--radius", type=int, default=6)
     run = commands.add_parser("run")
-    run.add_argument(
+    source = run.add_mutually_exclusive_group()
+    source.add_argument("--skill", help="name from ./mca skills")
+    source.add_argument(
         "file", nargs="?", default="-", help="Lua file or - for standard input"
     )
     run.add_argument(
@@ -66,13 +80,15 @@ def main():
         "--wait", type=int, default=30, help="seconds before check-in (0–60)"
     )
     args = parser.parse_args()
-    if args.command != "observe" and not 0 <= args.wait <= 60:
+    if args.command in ("run", "wait") and not 0 <= args.wait <= 60:
         parser.error("--wait must be between 0 and 60 seconds")
     try:
         text = asyncio.run(execute(args))
     except (game.BridgeError, ValueError, OSError) as exc:
         parser.exit(1, f"{exc}\n")
     print(text)
+    if args.command in ("docs", "skills"):
+        return
     if args.command == "observe" and args.view == "map" and not text.startswith("{"):
         return
     result = json.loads(text)

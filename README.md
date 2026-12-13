@@ -12,7 +12,7 @@ You’ll need Linux, Minecraft Java Edition and a [supported agent](docs/guide.m
 
 ## Quick start
 
-Send this prompt to your agent of choice:
+Copy the prompt from [Golem](https://golem.idiot.systems/) or paste this into your coding agent. It handles setup and starts playing in the same conversation. Confirm the [Minecraft EULA](https://aka.ms/MinecraftEULA) before installation.
 
 ```
 Set up https://github.com/makors/golem and send me the live view link before you build a cabin by the water.
@@ -27,6 +27,8 @@ Open [the local viewer](http://127.0.0.1:8101/) once the player joins. You can r
 - **In Minecraft** — Run `./mca join` to play alongside the agent.
 
 [Watch a 24-second timelapse](https://golem.idiot.systems/#run) or [set up a game yourself](docs/guide.md#quick-start).
+
+To come back later, ask your agent to run `./mca up` and `./mca brief`. It can see your last goal, any saved report, recent activity and what the player is carrying.
 
 ## How it plays
 

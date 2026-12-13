@@ -4,15 +4,22 @@
 # MCA_AGENT: claude (default), codex, opencode or devin. MCA_MCP_NAME: the MCP server name the agent knows.
 set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-GOAL=$1; HOURS=$2; DIR=$3
+# The CLI runs in the timed service, but its Lua script runs in Minecraft.
+if [[ $1 == --cleanup ]]; then
+  if [[ ${SERVICE_RESULT:-} == timeout ]]; then
+    curl -fsS --noproxy '*' --max-time 5 -d '{"why":"play deadline"}' "http://127.0.0.1:$MCA_CLIENT_PORT/script/stop" >/dev/null
+  fi
+  exit 0
+fi
+GOAL=$1; LIMIT=$2; DIR=$3; DURATION=$4
 AGENT=${MCA_AGENT:-claude}; MCP=${MCA_MCP_NAME:-minecraft-agent}; NAME=${MCA_BOT_NAME:-Claude}
-DEADLINE=$(( $(date +%s) + $(awk "BEGIN{print int($HOURS*3600)}") ))
+DEADLINE=$(( $(date +%s) + LIMIT ))
 cd "$DIR"
 REPORTS="$(dirname "$(dirname "$DIR")")/reports"
 FINISH="After you verify the goal is fully met, call stop with report and goal_complete=true. Otherwise leave it false."
 rm -f "$REPORTS/.goal-complete"
 FIRST="You are playing Minecraft as the player $NAME through the $MCP MCP tools, unattended: the user is away and will read your report when they come back. Goal: $GOAL
-Play for up to $HOURS hours of real time (until $(date -d @$DEADLINE '+%H:%M')). Never stop to ask questions. Play only through Lua scripts with run. Save reusable code with skills. Use log() for progress. Other players or agents may be in the world: read chat events and answer with chat or whisper. Before you stop, save a report with stop. $FINISH"
+Play until $(date -d @$DEADLINE '+%H:%M:%S') at the latest ($DURATION). The session ends automatically, so leave time to save your report. Never stop to ask questions. Play only through Lua scripts with run. Save reusable code with skills. Use log() for progress. Other players or agents may be in the world: read chat events and answer with chat or whisper. Before you stop, save a report with stop. $FINISH"
 
 run_agent() { # prompt, continue(0/1)
   local prompt=$1 cont=$2
@@ -52,6 +59,10 @@ while (( $(date +%s) < DEADLINE )); do
   if [[ -f "$REPORTS/.goal-complete" ]]; then
     echo "=== agent reported goal complete" >> play.log
     exit 0
+  fi
+  if (( code != 0 )); then
+    echo "Agent CLI failed ($code). Check sign-in, MCP registration and logs in $DIR." | tee -a play.log >&2
+    exit "$code"
   fi
   run=$((run + 1))
   sleep 5

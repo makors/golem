@@ -13,18 +13,17 @@
 
 ## Quick start
 
-Start in a Linux terminal or have your agent run these commands. The [Minecraft EULA](https://aka.ms/MinecraftEULA) must be accepted by the person setting up the game before running the setup command.
+Copy the prompt from [Golem](https://golem.idiot.systems/) into your coding agent. It can clone the project, set up the game and play from the same conversation. If you’ve already accepted the Minecraft EULA, tick the box before copying to tell your agent. Otherwise it should ask first.
+
+For manual setup, use a Linux terminal. The [Minecraft EULA](https://aka.ms/MinecraftEULA) must be accepted by the person setting up the game before running the setup command.
 
 ```bash
 git clone https://github.com/makors/golem
 cd golem
-./mca doctor                  # check tools and systemd without installing anything
-./mca setup --accept-eula     # download the game, build the mod and install user services
-./mca start                   # start the server and wait for the player to join
-./mca watch                   # print the private viewer link
+./mca up --accept-eula --open
 ```
 
-Open the link before the first move. Minecraft runs on a virtual display in the background. If you see **World paused**, the solo game is waiting for a script.
+On a remote machine omit `--open`. The command prints the viewer link. On subsequent visits, use `./mca up` to rejoin your existing world and `./mca brief` to catch up. Use `./mca doctor` for a read-only setup check. Minecraft runs on a virtual display in the background. If you see **World paused**, the solo game is waiting for a script.
 
 ### Play from the current conversation
 
@@ -44,11 +43,13 @@ LUA
 
 Use `./mca run path/to/script.lua` for a file. The command checks in after 30 seconds by default. If it returns `"finished":false`, the script is still playing. Use `./mca wait` to follow it, `./mca frame` for a screenshot, or `./mca halt` to release the player. Use `./mca observe blocks oak_log --radius 16` for a targeted search.
 
+Look up a function with `./mca docs walkNear`. List reusable scripts with `./mca skills`, inspect one with `./mca skills chop_logs` and run it with `./mca run --skill chop_logs`.
+
 ### Connect an agent or leave it playing
 
 To use native MCP tools, register your [agent CLI](#pick-your-agent) once, then open a session with those tools loaded. For example, run `./mca connect claude`, launch Claude Code and ask it to gather wood and build a shelter.
 
-For unattended play, [review permissions](#pick-your-agent) and [costs](#what-it-costs) first. Then run `./mca play --agent claude "Build a cabin by the water" 1` for a one-hour target. The player runs in a user service. Closing the browser or terminal lets it continue. Use `./mca halt` to end the run early and `./mca stop` to shut down the game and viewer.
+For unattended play, [review permissions](#pick-your-agent) and [costs](#what-it-costs) first. Then run `./mca play --agent claude "Build a cabin by the water" 1` for up to an hour. The player runs in a user service. Closing the browser or terminal lets it continue. Use `./mca halt` to end the run early and `./mca stop` to shut down the game and viewer.
 
 ## Pick your agent
 
@@ -56,10 +57,10 @@ For unattended play, [review permissions](#pick-your-agent) and [costs](#what-it
 
 | Agent | Connect once per body | Play unattended |
 | --- | --- | --- |
-| Claude Code | `./mca connect claude` | `./mca play "<goal>" [hours]` |
-| OpenCode | `./mca connect opencode` | `./mca play --agent opencode "<goal>" [hours]` |
-| Devin | `./mca connect devin` | `./mca play --agent devin "<goal>" [hours]` |
-| Codex | `./mca connect codex` | `./mca play --agent codex "<goal>" [hours]` |
+| Claude Code | `./mca connect claude` | `./mca play "<goal>" [duration]` |
+| OpenCode | `./mca connect opencode` | `./mca play --agent opencode "<goal>" [duration]` |
+| Devin | `./mca connect devin` | `./mca play --agent devin "<goal>" [duration]` |
+| Codex | `./mca connect codex` | `./mca play --agent codex "<goal>" [duration]` |
 
 Claude Code, OpenCode and Devin have played unattended. Codex tool registration was tested. A full Codex run is unverified. Sign in with `codex login` first.
 
@@ -199,7 +200,7 @@ The game and map run locally. Agent costs depend on your CLI, model and plan. Cl
 | survive the first night | 37 min | $4.67 | about $7.50 |
 | build a starter base | 3 h | $42.50 | about $14 |
 
-**A run can go past its target time.** After verifying the goal, the agent can call `stop` with a report and `goal_complete=true` to prevent another restart. Otherwise, if the CLI exits with at least five minutes left, `play` resumes the session with “keep playing.” With less than five minutes left it skips the restart. The deadline won't interrupt a running CLI. Use `./mca halt` to stop it.
+Choose a duration such as `15m` or `1h`. Plain numbers still mean hours and the default is four hours. At the deadline systemd stops the agent and Golem requests a stop for the active Lua script. The game stays open. A report may be missing if the session ends mid-turn. The agent can finish early with `stop` and `goal_complete=true`. Clean exits with at least five minutes remaining resume automatically. CLI errors stop the run. Use `./mca halt` to stop early.
 
 `./mca report` adds up Claude Code costs across the selected body's saved sessions. It counts each session's last recorded total once, even after several restarts. If you halt a run, any cost since the last recorded total is missing.
 
