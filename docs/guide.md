@@ -2,14 +2,18 @@
 
 ## What you need
 
-| Requirement | Details |
-| --- | --- |
-| Minecraft | A copy of Java Edition. Setup downloads the client from Mojang. The local server listens on `127.0.0.1` in offline mode. The player joins without a Microsoft login. |
-| Machine | Linux with systemd user services. Tested on NixOS with software rendering. A GPU is optional. |
-| Room for one player | About 6 free cores, 6 GB of free RAM and 2 GB of disk to start. The server heap is 2–4 GB. Allow about 1.4 GB per client and extra disk for frames. |
-| Tools | `git`, `curl`, `python3`, [`uv`](https://docs.astral.sh/uv/) (includes `uvx`) and Mesa OpenGL for software rendering. Timelapses need `ffmpeg`. |
-| Java and display | With Nix, setup can fetch Java and the client launcher can fetch Xvfb. Otherwise put JDK 25 or newer (`java` and `javac`) and `Xvfb` on your PATH. The server needs Java 21 or newer. |
-| Agent | Install and sign in to a [supported agent](#pick-your-agent). |
+Golem needs **Minecraft Java Edition**, a coding agent that can run local commands, [uv](https://docs.astral.sh/uv/getting-started/installation/) and Git. Allow about six free CPU cores, 6 GB of free RAM and 2 GB of disk space for one player. Setup downloads the game from Mojang. The offline server and viewer listen on loopback.
+
+| Platform | Launcher | What runs the game |
+| --- | --- | --- |
+| macOS (Apple silicon or Intel) | `./mca` | A hidden window in your desktop session |
+| Windows x64 | `.\mca.cmd` in PowerShell | A hidden window on the Windows desktop |
+| Linux desktop | `export MCA_DESKTOP=1` then `./mca` | The same desktop launcher with an X11 or XWayland display |
+| Linux with systemd user services | `./mca` | Background services and an Xvfb display |
+
+**Desktop setup** uses uv to get Python and downloads Temurin JDK 25 into a user cache if needed. A JDK 25 installation on PATH or in `JAVA_HOME` works too. Stay logged in with graphics support for Minecraft. You can close the viewer and return later. For a visible client, set `MCA_HIDE_WINDOW=0` before starting.
+
+**Linux services** also need curl, Python 3, uvx and Mesa. Install JDK 25 and Xvfb or let Golem fetch them with Nix. The unattended `play` loop, CLI registration with `connect`, and management tools such as `report`, `evaluate`, `skin`, `timelapse`, `body remove` and `reset` use this launcher. You can play directly in your agent chat on every platform.
 
 ## Quick start
 
@@ -17,15 +21,31 @@ Copy the prompt from [Golem](https://golem.idiot.systems/) into your coding agen
 
 The agent sets up Minecraft, sends you a localhost viewer link and suggests a few things it can do. Open the link on that computer. The player waits until you give a goal in the same conversation.
 
-For manual setup, use a Linux terminal. The [Minecraft EULA](https://aka.ms/MinecraftEULA) must be accepted by the person setting up the game before running the setup command.
+### Manual setup
+
+The person setting up the game must accept the [Minecraft EULA](https://aka.ms/MinecraftEULA) before using `--accept-eula`. Use a terminal in your desktop session. For a Linux service installation, a terminal with a systemd user session is enough.
+
+**macOS and Linux**
 
 ```bash
 git clone https://github.com/makors/golem
 cd golem
+./mca doctor
+./mca status
 ./mca up --accept-eula --open
 ```
 
-Omit `--open` to just print the local viewer link. On subsequent visits, use `./mca up` to rejoin your existing world and `./mca brief` to catch up. Use `./mca doctor` for a read-only setup check. Minecraft runs on a virtual display in the background. If you see **World paused**, the solo game is waiting for a script.
+**Windows PowerShell**
+
+```powershell
+git clone https://github.com/makors/golem
+cd golem
+.\mca.cmd doctor
+.\mca.cmd status
+.\mca.cmd up --accept-eula --open
+```
+
+On Windows, substitute `.\mca.cmd` for `./mca` throughout this guide. Omit `--open` to just print the local link. On subsequent visits run `./mca up` and `./mca brief`. Stop with `./mca stop` to save the world and shut down the game. **World paused** means the solo game is waiting for a script.
 
 ### Play from the current conversation
 
@@ -43,17 +63,21 @@ return "Looked around"
 LUA
 ```
 
-Use `./mca run path/to/script.lua` for a file. The command checks in after 30 seconds by default. If it returns `"finished":false`, the script is still playing. Use `./mca wait` to follow it, `./mca frame` for a screenshot, or `./mca halt` to release the player. Use `./mca observe blocks oak_log --radius 16` for a targeted search.
+In PowerShell you can pipe a short script with `'look(90, 18)' | .\mca.cmd run`. Use `./mca run path/to/script.lua` for a file. The command checks in after 30 seconds by default. If it returns `"finished":false`, the script is still playing. Use `./mca wait` to follow it, `./mca frame` for a screenshot, or `./mca halt` to release the player. Use `./mca observe blocks oak_log --radius 16` for a targeted search.
 
 Look up a function with `./mca docs walkNear`. List reusable scripts with `./mca skills`, inspect one with `./mca skills chop_logs` and run it with `./mca run --skill chop_logs`.
 
 ### Connect an agent or leave it playing
 
-To use native MCP tools, register your [agent CLI](#pick-your-agent) once, then open a session with those tools loaded. For example, run `./mca connect claude`, launch Claude Code and ask it to gather wood and build a shelter.
+For desktop MCP, configure a stdio server with command `uv` and arguments `run --quiet --python 3.12 --script /absolute/path/to/golem/server/desktop.py mcp`. Use your actual checkout path as a single argument. You can skip MCP entirely when playing in chat.
+
+**Linux with systemd.** To use native MCP tools, register your [agent CLI](#pick-your-agent) once, then open a session with those tools loaded. For example, run `./mca connect claude`, launch Claude Code and ask it to gather wood and build a shelter.
 
 For unattended play, [review permissions](#pick-your-agent) and [costs](#what-it-costs) first. Then run `./mca play --agent claude "Build a cabin by the water" 1` for up to an hour. The player runs in a user service. Closing the browser or terminal lets it continue. Use `./mca halt` to end the run early and `./mca stop` to shut down the game and viewer.
 
 ## Pick your agent
+
+Any agent with shell access can play in chat. These automatic registration and unattended commands use the Linux service launcher.
 
 `./mca connect <agent>` registers the tools with that agent's CLI. `./mca play --agent <agent>` runs it headless toward a goal. Claude Code is the default.
 
@@ -81,14 +105,17 @@ The viewer binds to `127.0.0.1`. The link always points to the device where you 
 Run `./mca join` for [multiplayer instructions](#join-the-server).
 
 ```bash
-./mca status                   # server, client, the current goal, the last lines of progress
-./mca logs progress            # one line per thing that happened, live
-./mca logs agent               # follow the latest play session (Claude transcript or CLI output)
-./mca frame                    # one screenshot of what the agent sees, saved to run/frame.png
-./mca timelapse                # today's first-person frames as a 24 fps mp4
+./mca status                   # server and player status
+./mca logs client              # recent client logs
+./mca frame                    # save the current view to run/frame.png
+
+# Linux with systemd
+./mca logs progress            # follow gameplay events
+./mca logs agent               # follow the latest unattended session
+./mca timelapse                # turn today's frames into a video
 ```
 
-The client saves a frame about every 3 seconds during play. The timelapse skips frozen stretches. Use `./mca timelapse YYYY-MM-DD` for an earlier day.
+Every client saves a frame about every 3 seconds during play, skipping frozen stretches. On Linux with systemd and ffmpeg, use `./mca timelapse YYYY-MM-DD` for an earlier day.
 
 ## Join the server
 
@@ -131,11 +158,13 @@ For a [cabin](script-api.md#build-a-cabin), pass this source to `run`. Check the
 build({blueprint="cabin", origin={12,68,30}, preview=true})
 ```
 
-After upgrading an existing installation, run `./mca build`, then `./mca restart` when everyone is ready to disconnect. Reconnect your agent so it discovers the six tools.
+After upgrading, stop the game, run `./mca build`, then `./mca up` to load the new mod. Reconnect your agent so it discovers the six tools.
 
-Run `./mca evaluate` for the latest Claude transcript or pass a path to `transcript.jsonl`. It counts calls, errors, script outcomes and images, then replays the recorded replies through the compact defaults. The text comparison counts JSON characters for manual actions and scripts. Use `./mca evaluate --tokens` to count the same JSON with the optional `o200k_base` tokenizer as an estimate. This downloads the tokenizer with uv and processes the transcript locally. Replaying replies cannot predict a new run’s decisions, total tokens or cost.
+On the Linux service launcher, run `./mca evaluate` for the latest Claude transcript or pass a path to `transcript.jsonl`. It counts calls, errors, script outcomes and images, then replays the recorded replies through the compact defaults. The text comparison counts JSON characters for manual actions and scripts. Use `./mca evaluate --tokens` to count the same JSON with the optional `o200k_base` tokenizer as an estimate. This downloads the tokenizer with uv and processes the transcript locally. Replaying replies cannot predict a new run’s decisions, total tokens or cost.
 
 ## Reports and saved files
+
+The `report` command and session transcripts belong to unattended runs on Linux. All platforms save frames, skills and gameplay logs.
 
 | Where | What |
 | --- | --- |
@@ -151,7 +180,18 @@ Run `./mca evaluate` for the latest Claude transcript or pass a path to `transcr
 
 The main player defaults to `Claude#1` on new installs. To choose another name, put it in `run/bot-name` before setup. Extra bodies take the next free number for their agent, such as `Codex#1` and `Codex#2`. Each runs a separate Minecraft client.
 
-With the server running, add two players and connect each CLI to its own body:
+**Desktop.** Ask a second coding agent to use its own player in the same checkout. For example, run the following once, then prefix that agent’s gameplay commands with `--body codex-1`.
+
+```bash
+./mca body add codex
+./mca --body codex-1 up
+./mca --body codex-1 watch
+./mca --body codex-1 observe
+```
+
+Every player has its own localhost link. Stop one extra player with `./mca --body codex-1 stop`. After a restart use `./mca --body codex-1 up` again. Each chat controls a separate player.
+
+**Linux services.** With the server running, add two players and connect each CLI to its own body.
 
 ```bash
 ./mca body add opencode
@@ -185,6 +225,8 @@ At 5 FPS, an idle body went from about 2 CPU cores to 0.3. Ten bodies running sc
 
 ## Stop, reset, change the goal
 
+On desktop, use `./mca halt` to interrupt the current script, give a new goal in chat or run `./mca stop` to close the game. The commands below cover unattended Linux services.
+
 ```bash
 ./mca halt                     # stop unattended play and the script, leave the client connected
 ./mca play "get iron tools" 2  # start a new goal
@@ -209,6 +251,8 @@ Choose a duration such as `15m` or `1h`. Plain numbers still mean hours and the 
 Other CLIs handle their own billing. Their costs don't appear in `./mca report`.
 
 ## Troubleshooting
+
+**Desktop startup.** Run `./mca doctor`, `./mca status`, `./mca logs server` and `./mca logs client`. The full logs are in `run/server.log` and `run/client.log`. Run the launcher as the logged-in desktop user. A hidden Minecraft window still needs a working graphics driver.
 
 **`./mca start` says the client never joined.** Look at `./mca logs client`. The usual causes:
 
@@ -237,7 +281,7 @@ Other CLIs handle their own billing. Their costs don't appear in `./mca report`.
 The agent sees the player’s screen and writes Lua scripts for tasks like chopping trees. If a script gets stuck, the agent can try a smaller script, fix the code and save it as a skill. In solo play, the world pauses while the agent thinks.
 
 ```
-agent CLI ──MCP (stdio)──▶ ./mca mcp ──HTTP──▶ Minecraft client (Fabric mod, under Xvfb) ──▶ local server (Fabric, offline mode)
+agent CLI ──MCP (stdio)──▶ ./mca mcp ──HTTP──▶ Minecraft client (Fabric mod, hidden window or Xvfb) ──▶ local server (Fabric, offline mode)
 ```
 
 | Layer | Who | Speed | Job |
@@ -259,7 +303,8 @@ The script API is in [docs/script-api.md](script-api.md). The design, the launch
 
 | Path | What it is |
 | --- | --- |
-| `mca` | the control script: setup, start, play, connect, body, report, frame, reset |
+| `mca`, `mca.cmd` | macOS/Linux and Windows command entry points |
+| `server/desktop.py` | Desktop setup, process management and local viewer checks |
 | `mod/` | one Fabric mod for both sides: the agent's body and Lua runtime in the client, time control and the arena in the server |
 | `agent/` | the MCP server (Python) |
 | `server/` | pinned versions, server and client settings, the client launcher, the unattended play loop, the agent skins |

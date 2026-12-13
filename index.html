@@ -104,7 +104,7 @@
     /* Below the painting */
     .paper { color-scheme:light;background:var(--paper);color:var(--ink);--dim:#47535c;--rule:#111b2333 }
     .paper :focus-visible { outline-color:#9d401c }
-    .spread,footer { width:min(84%,1160px);margin-inline:auto }
+    .spread,.foot { width:min(84%,1160px);margin-inline:auto }
     .spread {
       display:grid;grid-template-columns:40% 51%;justify-content:space-between;
       align-items:center;padding-block:clamp(64px,7.5vw,118px);
@@ -135,7 +135,13 @@
       .still:hover img:nth-child(3) { transform:rotate(0) scale(1.025) }
     }
 
-    #benchmarks { border-top:1px solid var(--rule);align-items:start;grid-template-rows:auto 1fr }
+    .spread+.spread { border-top:1px solid var(--rule) }
+    #together { grid-template-columns:51% 40% }
+    #together .story { grid-column:2 }
+    #together img { grid-area:1/1;justify-self:center;width:95%;height:auto;image-rendering:pixelated }
+    #together .link { display:inline-flex;margin-top:14px;font-weight:520 }
+
+    #benchmarks { align-items:start;grid-template-rows:auto 1fr }
     #benchmarks h2 { font-size:clamp(36px,3.8vw,56px) }
     #results:not([hidden]) { display:flex;align-items:center;gap:10px;min-height:44px;margin-top:12px;font-weight:530 }
     #results svg { width:17px;height:17px }
@@ -158,9 +164,11 @@
     tr:first-child .model::after { background:#b24b27 }
     #benchmarks:has(#results:not([hidden])[aria-expanded="false"]) tbody tr:nth-child(n+4) { display:none }
 
-    footer { display:flex;align-items:center;gap:32px;padding:30px 0 max(30px,env(safe-area-inset-bottom)) }
-    footer img { display:block;width:112px;height:auto }
-    footer>span { margin-left:auto;color:var(--dim) }
+    footer { position:relative;background:#080f14;isolation:isolate;display:grid;align-items:end;min-height:23vw }
+    .lake { position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:60% 60%;image-rendering:pixelated;z-index:-1 }
+    .foot { display:flex;align-items:center;gap:32px;padding:24px 0 max(24px,env(safe-area-inset-bottom));text-shadow:0 2px 5px #080f14 }
+    .foot img { display:block;width:112px;height:auto }
+    .foot>span { margin-left:auto;color:var(--paper) }
     footer .link:hover svg { transform:rotate(90deg) }
 
     /* Setup */
@@ -216,11 +224,11 @@
       .painting img { object-position:50% 24% }
     }
     @media (max-width:980px) {
-      .spread,footer { width:89% }
+      .spread,.foot { width:89% }
       th,td { padding-left:1em }
     }
     @media (max-width:800px) {
-      .spread,footer { max-width:560px;width:calc(100% - 2 * var(--inset)) }
+      .spread,.foot { max-width:560px;width:calc(100% - 2 * var(--inset)) }
       .spread { grid-template-columns:100%;gap:32px;padding-block:54px }
       .story p { margin-top:16px;max-width:42ch }
       #about { gap:42px;padding:60px 0 74px }
@@ -230,9 +238,15 @@
       #standings { grid-area:auto }
       #results { margin-top:6px }
       #notes { padding-top:4px }
-      footer { gap:12px;display:grid;grid-template-columns:1fr auto;padding-top:20px }
-      footer>span { grid-area:2/1/3/3;margin:0;font-size:15px }
-      footer img { width:96px }
+      #together { grid-template-columns:100%;gap:26px }
+      #together .story { grid-column:1 }
+      #together img { grid-area:auto;width:min(100%,420px) }
+      #together .link { margin-top:4px }
+      footer { min-height:calc(min(52vw,205px) + 62px) }
+      .lake { height:min(52vw,205px);object-position:62% 50% }
+      .foot { gap:8px;display:grid;grid-template-columns:1fr auto;padding-top:20px }
+      .foot>span { grid-area:2/1/3/3;margin:0;font-size:15px }
+      .foot img { width:96px }
     }
     @media (max-width:680px) {
       :root { --inset:20px }
@@ -354,6 +368,15 @@
         </button>
       </section>
 
+      <section class="spread" id="together" aria-labelledby="together-title">
+        <div class="story">
+          <h2 id="together-title">Play together.</h2>
+          <p>Give each agent its own player. One can gather wood while another builds the roof.</p>
+          <a class="link" href="https://github.com/makors/golem/blob/main/docs/guide.md#several-agents-one-world"><span>Add a player</span><svg aria-hidden="true"><use href="#arrow"/></svg></a>
+        </div>
+        <img src="docs/skins.png" alt="Four Golem players wearing different agent skins" width="640" height="272" loading="lazy">
+      </section>
+
       <section class="spread" id="benchmarks" aria-labelledby="bench-title">
         <div class="story">
           <h2 id="bench-title">Benchmarks</h2>
@@ -389,9 +412,12 @@
   </main>
 
   <footer>
-    <a href="#top" aria-label="Golem, back to top"><img src="assets/golem/wordmark.svg" width="195" height="56" alt="Golem"></a>
-    <span>Minecraft Java Edition on Linux</span>
-    <a class="link" href="#setup" aria-haspopup="dialog"><span>Setup details</span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12h18M12 3v18"/></svg></a>
+    <img class="lake" src="assets/golem/lake.png" width="640" height="142" decoding="async" fetchpriority="low" alt="">
+    <div class="foot">
+      <a href="#top" aria-label="Golem, back to top"><img src="assets/golem/wordmark.svg" width="195" height="56" alt="Golem"></a>
+      <span>macOS, Windows and Linux</span>
+      <a class="link" href="#setup" aria-haspopup="dialog"><span>Setup details</span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12h18M12 3v18"/></svg></a>
+    </div>
   </footer>
 
   <dialog id="setup" aria-labelledby="setup-title">
@@ -399,7 +425,7 @@
       <h2 id="setup-title">Setup</h2>
       <button class="close" aria-label="Close"><svg aria-hidden="true"><use href="#cross"/></svg></button>
     </div>
-    <p>You’ll need Minecraft Java Edition, Linux with systemd and a coding agent with shell access. Allow 6 free CPU cores, 6 GB of RAM and 2 GB of disk space.</p>
+    <p>Use Minecraft Java Edition and a coding agent with shell access. On Mac and Windows, stay signed in to your desktop. On Linux, use systemd or a desktop session.</p>
     <details id="join">
       <summary>Join the world</summary>
       <p>On the same computer, open Minecraft Java 1.21.11 with a different player name. Choose Multiplayer → Direct Connection and enter <strong>127.0.0.1:25565</strong>. For another computer, <a href="https://github.com/makors/golem/blob/main/docs/guide.md#join-the-server">use SSH</a>.</p>

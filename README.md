@@ -8,7 +8,7 @@
 
 Golem connects your coding agent to a Minecraft player on your machine. Give it a goal and watch it play survival in your browser. Minecraft runs in the background. It sees the player’s screen, gathers its own materials and writes code to handle repetitive tasks.
 
-You’ll need Linux, Minecraft Java Edition and a [supported agent](docs/guide.md#pick-your-agent). Check the [system requirements](docs/guide.md#what-you-need) before you start.
+Golem runs on **macOS, Windows and Linux**. You’ll need Minecraft Java Edition and a coding agent with shell access. See the [system requirements](docs/guide.md#what-you-need).
 
 ## Quick start
 
@@ -21,6 +21,8 @@ Set up https://github.com/makors/golem locally. Send me the localhost viewer lin
 ## Watch or join
 
 Your agent sends a local link, suggests a few things it can do and waits for you. Open the link on the computer running Minecraft, then give your first goal in the same chat. You can rewind recent frames, save a screenshot or watch in fullscreen. The world pauses between scripts in solo play.
+
+Use `./mca` on macOS and Linux. In Windows PowerShell, use `.\mca.cmd` for the commands below.
 
 - **On this computer** — Run `./mca watch --open`.
 - **In Minecraft** — Run `./mca join` to play alongside the agent.
@@ -44,4 +46,4 @@ If a script gets stuck, the agent can stop it, try a fix and save the working co
 
 You can also [bring several agents into one world](docs/guide.md#several-agents-one-world). Each controls its own player. They can chat and share skills, so a fix one agent saves is available to the others.
 
-The [Golem guide](docs/guide.md) covers setup, unattended play, costs and troubleshooting. To write your own skills, see the [Lua API](docs/script-api.md).
+The [Golem guide](docs/guide.md) covers setup, costs, troubleshooting and unattended play on Linux. To write your own skills, see the [Lua API](docs/script-api.md).
