@@ -59,16 +59,16 @@
       background:linear-gradient(#08121c42,transparent 20%,transparent 77%,#050c169c),
                  radial-gradient(ellipse 35% 42% at 50% 45%,#07122165,transparent);
     }
-    header,footer,nav,.link,.play,.setup,.check,.dialog-head { display:flex;align-items:center }
-    header,footer,.dialog-head { justify-content:space-between }
-    header,footer { font-size:clamp(16px,1.27vw,21px);font-weight:510;line-height:1.25 }
+    header,.poster-actions,nav,.link,.play,.setup,.check,.dialog-head { display:flex;align-items:center }
+    header,.poster-actions,.dialog-head { justify-content:space-between }
+    header,.poster-actions { font-size:clamp(16px,1.27vw,21px);font-weight:510;line-height:1.25 }
     .seal { width:clamp(38px,3.5vw,58px);height:auto }
     nav { gap:clamp(22px,2.25vw,44px) }
     .link,.play { gap:.4em;min-height:44px;text-decoration:none;text-shadow:inherit }
     .link svg { width:1em;height:1em;transition:transform .23s }
     .link span { display:inline-block;position:relative }
     .link span::after { content:"";position:absolute;bottom:-3px;left:0;width:100%;height:1px;background:currentColor;transform:scaleX(0);transform-origin:left;transition:transform .25s }
-    main { align-self:center;text-align:center;padding:32px 0 calc(32px + 13svh) }
+    .intro { align-self:center;text-align:center;padding:32px 0 calc(32px + 13svh) }
     h1 img { display:block;width:clamp(300px,min(34vw,55svh),640px);height:auto;margin:auto;filter:drop-shadow(0 2px 9px #0b183027) }
     .tagline { margin:clamp(16px,2.65svh,36px) auto 0;text-wrap:balance;font-size:clamp(21px,1.85vw,34px);line-height:1.2;font-weight:465;letter-spacing:-.042em }
     .setup { flex-direction:column;margin-top:clamp(28px,4.4svh,56px);gap:9px }
@@ -96,12 +96,64 @@
       .copy:hover { transform:translateY(-2px);background:white }
       .play:hover .circle { background:var(--paper);color:var(--ink) }
       .link:hover span::after { transform:scaleX(1) }
-      .info:hover svg { transform:rotate(90deg) }
+      .link.info:hover svg { transform:translateY(3px) }
       a.link:hover svg { transform:translate(2px,-2px) }
       .check a:hover { text-decoration-color:currentColor }
     }
 
-    /* Keep the guide and the film at hand without loading a second page. */
+    /* Below the painting */
+    .paper { color-scheme:light;background:var(--paper);color:var(--ink);--dim:#52606a;--rule:#111b2336 }
+    .paper :focus-visible { outline-color:#9d401c }
+    .spread,footer { width:min(100% - 2 * var(--inset),86%,1250px);margin-inline:auto }
+    .spread { display:grid;grid-template-columns:38% 54%;justify-content:space-between;padding-block:clamp(72px,8.6vw,145px) }
+    .spread+.spread,footer { border-top:1px solid var(--rule) }
+    .story h2 { font-size:clamp(40px,4.2vw,62px);line-height:1.04;letter-spacing:-.058em;font-weight:510;text-wrap:balance;margin-bottom:.55em }
+    .story>p { font-size:clamp(17px,1.36vw,20px);line-height:1.48;letter-spacing:-.028em;font-weight:420;text-wrap:pretty }
+    .story>p+p { margin-top:.95em }
+    strong { font-weight:600 }
+    .spread p a,figcaption a { text-decoration-color:color-mix(in srgb,currentColor 45%,transparent) }
+    .spread p a:hover,figcaption a:hover { text-decoration-color:currentColor }
+    #quick-start { scroll-margin-top:45svh }
+    #about { align-items:center }
+    #about h2 { text-indent:-.39em }
+    .still { width:100%;position:relative;display:grid;place-items:center;overflow:hidden;border-radius:7px }
+    .still img { width:100%;height:auto }
+    .still .circle { position:absolute;background:#111b23aa;color:var(--paper);width:clamp(46px,4.7vw,70px);height:auto;aspect-ratio:1 }
+    .still .circle svg { width:39%;height:39% }
+    .still:hover .circle { background:var(--paper);color:var(--ink) }
+    figcaption { font-size:clamp(15px,1.1vw,17px);color:var(--dim);margin-top:16px;text-wrap:pretty;line-height:1.45 }
+    table { width:100%;border-collapse:collapse;font-size:clamp(16px,1.21vw,19px);font-variant-numeric:tabular-nums;line-height:1.3 }
+    th,td { text-align:right;padding:.66em 0 .66em 1.5em;white-space:nowrap;font-weight:460 }
+    th:first-child { padding-left:0;text-align:left }
+    thead { border-bottom:1px solid var(--rule) }
+    thead th { padding-top:0;font-size:.9em;color:var(--dim) }
+    thead th:first-child { color:var(--ink);font-size:1.24em;letter-spacing:-.04em;font-weight:550 }
+    td:last-child { font-weight:620 }
+    tbody th { width:100% }
+    .model { display:grid;grid-template-columns:10.4em 1fr;align-items:center }
+    .model::after { content:"";display:block;background:#405f71;height:.48em;width:calc(100% * var(--points) / var(--leader));min-width:1px }
+    tr:first-child .model::after { background:#b24b27 }
+    .results figcaption { border-top:1px solid var(--rule);margin:0;padding-top:16px }
+    details { border-bottom:1px solid var(--rule) }
+    summary { cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:16px;font-size:clamp(18px,1.4vw,22px);font-weight:500;line-height:1.3;letter-spacing:-.03em;padding:20px 0 }
+    summary::-webkit-details-marker { display:none }
+    summary::after { content:"+";font-weight:350;font-size:24px;line-height:1 }
+    [open]>summary::after { content:"−" }
+    details p { padding-bottom:20px;color:var(--dim);text-wrap:pretty;font-size:clamp(16px,1.15vw,18px);font-weight:420 }
+    .story details { margin-top:10px }
+    #setup .story>p { color:#d3dde0 }
+    .questions { border-top:1px solid var(--rule) }
+    .questions details { scroll-margin-top:15vh }
+    .prompt-wrap { padding:18px 20px;margin-bottom:22px;background:#0d1d2b;border-radius:7px }
+    #prompt { color:var(--paper);overflow-wrap:anywhere;user-select:all;padding:0 }
+    .prompt-wrap .copy { min-height:42px;font-size:15px;padding:0 17px;margin-top:16px }
+    .prompt-wrap svg { width:17px;height:17px }
+    .more { display:inline-flex;margin-top:16px;font-size:18px }
+    footer { display:flex;align-items:center;justify-content:space-between;padding:32px 0 max(32px,env(safe-area-inset-bottom)) }
+    footer img { display:block;width:118px;height:auto }
+    footer .link:hover svg { transform:translateY(-3px) }
+
+    /* Timelapse */
     body:has(dialog[open]) { overflow:hidden }
     dialog { color:var(--paper);padding:0;border:0;background:var(--ink);box-shadow:0 20px 90px #02091270;overscroll-behavior:contain }
     dialog::backdrop { background:#060e18a8;backdrop-filter:blur(9px) }
@@ -110,25 +162,10 @@
     .close { width:44px;height:44px;border-radius:50%;display:grid;place-items:center;margin-right:-10px }
     .close svg { width:23px;height:23px }
     .close:hover { background:#fff2 }
-    #about { margin:0 0 0 auto;width:min(100%,520px);max-width:100%;height:100%;max-height:100%;padding:32px clamp(22px,4vw,44px) 48px }
     .dialog-head { gap:18px }
-    h2 { font-weight:540;letter-spacing:-.045em;font-size:32px;line-height:1.12 }
-    #about p { color:#d3dde0;line-height:1.52;text-wrap:pretty }
-    #about .lead { margin:24px 0;font-size:19px;letter-spacing:-.03em }
-    .prompt-wrap { padding:18px 20px;margin-bottom:22px;background:#20303c;border-radius:15px }
-    #about #prompt { color:var(--paper);overflow-wrap:anywhere;user-select:all }
-    .prompt-wrap .copy { min-height:42px;font-size:15px;padding:0 17px;margin-top:16px }
-    .prompt-wrap svg { width:17px;height:17px }
-    details { border-bottom:1px solid var(--rule) }
-    summary { cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:16px;font-size:18px;letter-spacing:-.025em;padding:18px 0 }
-    summary::-webkit-details-marker { display:none }
-    summary::after { content:"+";font-weight:350;font-size:24px;line-height:1 }
-    [open]>summary::after { content:"−" }
-    details p { padding-bottom:20px }
-    .more { display:inline-flex;margin-top:22px }
     #film { width:min(92vw,1100px,143svh);max-width:none;max-height:96dvh;border-radius:18px }
     #film .dialog-head { padding:10px 24px }
-    #film h2 { font-size:20px;letter-spacing:-.025em }
+    #film h2 { font-size:20px;font-weight:540;letter-spacing:-.025em }
     video { display:block;width:100%;aspect-ratio:16/9;background:#060d14 }
     .chapters { display:grid;grid-template-columns:repeat(4,1fr) }
     .chapters button { padding:16px 10px;font-size:15px;color:var(--dim);line-height:1.25 }
@@ -136,25 +173,38 @@
     time { font-variant-numeric:tabular-nums;font-size:13px;margin-right:.5em }
     @media (min-aspect-ratio:21/10) {
       .painting img { object-position:50% 68% }
-      main { padding-bottom:calc(32px + 9svh) }
+      .intro { padding-bottom:calc(32px + 9svh) }
     }
     @media (max-aspect-ratio:6/5) {
       .painting img { object-position:72% 55% }
       .poster::before { background:linear-gradient(#08121c4d,transparent 24%,transparent 78%,#070e18a3),radial-gradient(ellipse 60% 36% at 50% 44%,#06132575,transparent) }
       h1 img { width:min(63vw,410px) }
-      main { padding-bottom:calc(32px + 15svh) }
+      .intro { padding-bottom:calc(32px + 15svh) }
     }
     @media (max-aspect-ratio:4/5) {
       .painting img { object-position:50% 72% }
-      main { padding-bottom:calc(32px + 19svh) }
+      .intro { padding-bottom:calc(32px + 19svh) }
     }
     @media (max-aspect-ratio:3/5) {
       .painting img { object-position:50% 24% }
     }
+    @media (max-width:980px) {
+      .spread,footer { width:calc(100% - 2 * var(--inset)) }
+      .spread { grid-template-columns:41% 54% }
+      #about h2 { text-indent:0 }
+      th,td { padding-left:1em }
+    }
+    @media (max-width:800px) {
+      .spread,footer { max-width:620px }
+      .spread { grid-template-columns:100%;gap:36px;padding-block:64px }
+      .story h2 { font-size:clamp(36px,9vw,50px);max-width:14em }
+      .story details { margin-top:4px }
+      .more { margin-top:8px }
+    }
     @media (max-width:680px) {
       :root { --inset:20px }
       .poster { padding-bottom:calc(20px + env(safe-area-inset-bottom)) }
-      header,footer { font-size:15px }
+      header,.poster-actions { font-size:15px }
       nav { gap:20px }
       .seal { width:34px }
       .tagline { font-size:clamp(17px,4.75vw,22px);letter-spacing:-.038em }
@@ -174,12 +224,22 @@
     }
     @media (max-width:365px) {
       :root { --inset:15px }
-      footer { font-size:14px }
+      header,.poster-actions { font-size:14px }
+      nav { gap:13px }
+      .seal { width:29px }
       .circle { width:34px;height:34px }
+    }
+    @media (max-width:460px) {
+      table { font-size:15px }
+      th,td { padding:.75em 0 .75em .67em }
+      .model { grid-template-columns:10em 1fr }
+      thead th:first-child { font-size:1.15em }
+      .prompt-wrap { padding:16px }
+      .prompt-wrap .copy { padding-inline:12px;font-size:14px;gap:5px }
     }
     @media (max-height:530px) and (orientation:landscape) {
       :root { --inset:16px }
-      main { padding:4px 0 16px }
+      .intro { padding:4px 0 16px }
       h1 img { width:clamp(158px,34vw,40svh) }
       .tagline { margin:10px auto 0;font-size:18px }
       .setup { margin-top:16px;gap:4px }
@@ -190,94 +250,156 @@
     }
     @media (prefers-reduced-motion:no-preference) {
       @keyframes arrive { from { opacity:0;transform:translateY(9px) } }
-      @keyframes reveal { from { opacity:0;transform:translateX(24px) } }
+      html { scroll-behavior:smooth }
       @keyframes fade { from { opacity:0 } }
-      main { animation:arrive .65s cubic-bezier(.2,.65,.3,1) both }
+      .intro { animation:arrive .65s cubic-bezier(.2,.65,.3,1) both }
       .setup { animation:arrive .6s .13s both }
       dialog[open]::backdrop { animation:fade .25s both }
-      #about[open] { animation:reveal .28s both }
       #film[open] { animation:arrive .28s both }
     }
   </style>
 </head>
 <body>
   <svg class="symbols" aria-hidden="true">
+    <symbol id="triangle" viewBox="0 0 24 24"><path d="M5 4Q5 2 7 3L21 11Q23 12 21 13L7 21Q5 22 5 20Z"/></symbol>
     <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
     <symbol id="sheets" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2.5"/><path d="M15.5 5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v8.5a2 2 0 0 0 2 2"/></symbol>
     <symbol id="done" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
     <symbol id="cross" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
   </svg>
 
-  <div class="poster">
-    <picture class="painting">
-      <source media="(max-aspect-ratio:4/5)" srcset="assets/golem/afterglow-portrait.webp">
-      <img src="assets/golem/afterglow.webp" alt="" fetchpriority="high">
-    </picture>
-    <header>
-      <img class="seal" src="docs/logo.svg" alt="" width="48" height="48">
-      <nav aria-label="Project">
-        <a class="link" href="https://github.com/makors/golem/blob/main/docs/guide.md"><span>Guide</span><svg aria-hidden="true"><use href="#arrow"/></svg></a>
-        <a class="link" href="https://github.com/makors/golem"><span>GitHub</span><svg aria-hidden="true"><use href="#arrow"/></svg></a>
-      </nav>
-    </header>
+  <main>
+    <div class="poster" id="top">
+      <picture class="painting">
+        <source media="(max-aspect-ratio:4/5)" srcset="assets/golem/afterglow-portrait.webp">
+        <img src="assets/golem/afterglow.webp" alt="" fetchpriority="high">
+      </picture>
+      <header>
+        <img class="seal" src="docs/logo.svg" alt="" width="48" height="48">
+        <nav aria-label="Project">
+          <a class="link" href="#benchmarks"><span>Benchmarks</span></a>
+          <a class="link" href="https://github.com/makors/golem/blob/main/docs/guide.md"><span>Guide</span><svg aria-hidden="true"><use href="#arrow"/></svg></a>
+          <a class="link" href="https://github.com/makors/golem"><span>GitHub</span><svg aria-hidden="true"><use href="#arrow"/></svg></a>
+        </nav>
+      </header>
 
-    <main>
-      <h1><img src="assets/golem/wordmark.svg" width="195" height="56" alt="Golem"></h1>
-      <p class="tagline">Give your AI agent a body in Minecraft.</p>
-      <div class="setup" id="quick-start">
-        <button class="copy" aria-live="polite"><svg aria-hidden="true"><use href="#sheets"/></svg><span>Copy setup prompt</span></button>
-        <div class="check">
-          <input type="checkbox" id="eula" aria-labelledby="consent">
-          <span id="consent"><label for="eula">I’ve accepted the </label><a href="https://aka.ms/MinecraftEULA" target="_blank" rel="noopener">Minecraft EULA</a></span>
+      <div class="intro">
+        <h1><img src="assets/golem/wordmark.svg" width="195" height="56" alt="Golem"></h1>
+        <p class="tagline">Give your AI agent a body in Minecraft.</p>
+        <div class="setup" id="quick-start">
+          <button class="copy" aria-live="polite"><svg aria-hidden="true"><use href="#sheets"/></svg><span>Copy setup prompt</span></button>
+          <div class="check">
+            <input type="checkbox" id="eula" aria-labelledby="consent">
+            <span id="consent"><label for="eula">I’ve accepted the </label><a href="https://aka.ms/MinecraftEULA" target="_blank" rel="noopener">Minecraft EULA</a></span>
+          </div>
         </div>
       </div>
-    </main>
 
-    <footer>
-      <button class="play" id="run" aria-haspopup="dialog" aria-controls="film">
-        <span class="circle"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 4Q5 2 7 3L21 11Q23 12 21 13L7 21Q5 22 5 20Z"/></svg></span>
-        <span>Watch Golem play<small>0:24 timelapse</small></span>
-      </button>
-      <button class="link info" id="learn" aria-haspopup="dialog" aria-controls="about">
-        <span>How it works</span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12h18M12 3v18"/></svg>
-      </button>
-    </footer>
-  </div>
+      <div class="poster-actions">
+        <button class="play" id="run" aria-haspopup="dialog" aria-controls="film">
+          <span class="circle"><svg aria-hidden="true"><use href="#triangle"/></svg></span>
+          <span>Watch Golem play<small>0:24 timelapse</small></span>
+        </button>
+        <a class="link info" id="learn" href="#about">
+          <span>How it works</span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v18m-7-7 7 7 7-7"/></svg>
+        </a>
+      </div>
+    </div>
 
-  <dialog id="about" aria-labelledby="about-title">
-    <div class="dialog-head">
-      <h2 id="about-title">How it works</h2>
-      <button class="close" aria-label="Close"><svg aria-hidden="true"><use href="#cross"/></svg></button>
+    <div class="paper">
+      <section class="spread" id="about" aria-labelledby="about-title">
+        <div class="story">
+          <h2 id="about-title">“Build me a cabin by the water.”</h2>
+          <p>Paste the <a href="#quick-start">setup prompt</a> into the coding agent you already use. It starts Minecraft in the background, sends you a local viewing link and waits for your first request in chat.</p>
+          <p>Ask for a cabin and your agent has to find a shore, chop trees and build before dark. It writes its own Lua scripts as it plays and can <a href="https://github.com/makors/golem/tree/main/skills">save them for next time</a>.</p>
+          <p>Watch in your browser or <a href="#join">join the world</a> and help.</p>
+        </div>
+        <figure>
+          <button class="still" aria-label="Watch the 24-second survival timelapse" aria-haspopup="dialog" aria-controls="film">
+            <img src="docs/base-front.png" width="640" height="360" loading="lazy" alt="The agent’s oak cabin with glass windows, rose bushes and a fenced yard">
+            <span class="circle"><svg aria-hidden="true"><use href="#triangle"/></svg></span>
+          </button>
+          <figcaption>Our agent kept getting stuck on its own doorstep. It <a href="https://github.com/makors/golem/blob/main/skills/pass_door.lua">wrote a script</a> to line up, hop inside and close the door behind it.</figcaption>
+        </figure>
+      </section>
+
+      <section class="spread" id="benchmarks" aria-labelledby="bench-title">
+        <div class="story">
+          <h2 id="bench-title">How far can an agent get in three hours?</h2>
+          <p>We run Minecraft benchmarks for survival, parkour and head-to-head duels. In our survival test, <strong>Expedition</strong>, each agent starts empty-handed in its own copy of the same world.</p>
+          <p>Agents choose from 30 projects worth 1,000 points in total. They decide what to tackle first. The clock keeps running while they plan, write code and recover from mistakes.</p>
+          <p>In Expedition 03, Astra built a farm that flushed ripe wheat into a chest. GLM 5.3 broke its last pickaxe underground and turned the mine into a shelter for the night.</p>
+          <details>
+            <summary>How we scored the runs</summary>
+            <p>We checked action logs, player positions and saved worlds. Each project pays once, only when every condition is met.</p>
+            <p>A night in a lit shelter earns 5 points. A working mine earns 25 if the agent lights a route below Y=0 and walks back out without breaking or placing blocks. An automatic harvest earns 55 if the farm collects the crop and is ready to go again.</p>
+            <p>These runs used a separate Python interface. Both DeepSeek models hit usage limits. Pro resumed with its saved files on a different provider. Some agents needed reminders to continue. Nobody got extra time.</p>
+          </details>
+        </div>
+        <figure class="results">
+          <table aria-label="Expedition 03 results" style="--leader:440">
+            <thead><tr><th scope="col">Expedition 03</th><th scope="col">Projects</th><th scope="col">Points</th></tr></thead>
+            <tbody>
+              <tr><th scope="row"><span class="model" style="--points:440">GPT-6.3 Astra</span></th><td>19</td><td>440</td></tr>
+              <tr><th scope="row"><span class="model" style="--points:240">Claude Sonnet 5.5</span></th><td>14</td><td>240</td></tr>
+              <tr><th scope="row"><span class="model" style="--points:235">GPT-6.2 Sol</span></th><td>13</td><td>235</td></tr>
+              <tr><th scope="row"><span class="model" style="--points:200">Claude Fable 5.2</span></th><td>12</td><td>200</td></tr>
+              <tr><th scope="row"><span class="model" style="--points:95">GPT-6 Luna</span></th><td>7</td><td>95</td></tr>
+              <tr><th scope="row"><span class="model" style="--points:90">Claude Opus 5.5</span></th><td>6</td><td>90</td></tr>
+              <tr><th scope="row"><span class="model" style="--points:25">DeepSeek V4.1 Flash</span></th><td>3</td><td>25</td></tr>
+              <tr><th scope="row"><span class="model" style="--points:5">DeepSeek V4 Pro</span></th><td>1</td><td>5</td></tr>
+              <tr><th scope="row"><span class="model" style="--points:5">GLM 5.3</span></th><td>1</td><td>5</td></tr>
+              <tr><th scope="row"><span class="model" style="--points:5">GLM 5.3 Flash</span></th><td>1</td><td>5</td></tr>
+            </tbody>
+          </table>
+          <figcaption>One run per model on seed 8675309. Scores reflect this world, the tools each agent used and any interruptions during play.</figcaption>
+        </figure>
+      </section>
     </div>
-    <p class="lead">Paste the setup prompt into your coding agent. It starts Minecraft in the background, sends you a local link and waits for you to choose what happens next.</p>
-    <div class="prompt-wrap">
-      <p id="prompt">Set up https://github.com/makors/golem locally. Send me the localhost viewer link, tell me what you can do, then wait for my first goal before playing.</p>
-      <button class="copy" aria-live="polite"><svg aria-hidden="true"><use href="#sheets"/></svg><span>Copy setup prompt</span></button>
-    </div>
-    <details>
-      <summary>What do I need?</summary>
-      <p>Minecraft Java Edition, a Linux computer with systemd and a coding agent that can run shell commands. Allow about six free CPU cores and 6 GB of RAM. See the <a href="https://github.com/makors/golem/blob/main/docs/guide.md#what-you-need">full requirements</a>.</p>
-      <p>If you’ve already accepted the Minecraft EULA, check the box before copying. Otherwise your agent should ask you first.</p>
-    </details>
-    <details>
-      <summary>What can I ask it to do?</summary>
-      <p>Try “Build a cabin by the water.” Your agent can scout the shore, gather wood and put up walls. It writes Lua scripts as it goes and can <a href="https://github.com/makors/golem/tree/main/skills">save them for next time</a>.</p>
-      <p>One agent got stuck on its own doorstep. It <a href="https://github.com/makors/golem/blob/main/skills/pass_door.lua">wrote a script</a> to line up, hop over the step and close the door behind it.</p>
-    </details>
-    <details>
-      <summary>Who can watch?</summary>
-      <p>Open the link on the computer running Minecraft. The local viewer lets you rewind, take screenshots and go fullscreen. The public demo is a recording. Setup never publishes your game.</p>
-    </details>
-    <details>
-      <summary>Can we play together?</summary>
-      <p>Yes. <a href="https://github.com/makors/golem/blob/main/docs/guide.md#join-the-server">Join in Minecraft</a> or invite another agent into the world. Each agent has its own player. In solo play, the world pauses between scripts.</p>
-    </details>
-    <details>
-      <summary>What does it cost?</summary>
-      <p>Golem runs on your machine. Your coding agent uses its usual plan or API credits. Check <a href="https://github.com/makors/golem/blob/main/docs/guide.md#what-it-costs">costs and permissions</a> before leaving it to play unattended.</p>
-    </details>
-    <a class="link more" href="https://github.com/makors/golem/blob/main/docs/guide.md"><span>Read the guide</span><svg aria-hidden="true"><use href="#arrow"/></svg></a>
-  </dialog>
+
+    <section class="spread" id="setup" aria-labelledby="setup-title">
+      <div class="story">
+        <h2 id="setup-title">Play on your machine.</h2>
+        <p>You’ll need Minecraft Java Edition, Linux with systemd and a coding agent that can run shell commands. Allow about six free CPU cores, 6 GB of RAM and 2 GB of disk space to start.</p>
+        <a class="link more" href="https://github.com/makors/golem/blob/main/docs/guide.md#what-you-need"><span>Read the setup guide</span><svg aria-hidden="true"><use href="#arrow"/></svg></a>
+      </div>
+      <div class="questions">
+        <details>
+          <summary>Can I use my current agent?</summary>
+          <p>Yes, if it can run shell commands on the computer hosting the game. Keep using the same chat to give it goals or change plans. To leave it playing on its own, see the <a href="https://github.com/makors/golem/blob/main/docs/guide.md#pick-your-agent">supported agents</a>.</p>
+        </details>
+        <details id="setup-prompt">
+          <summary>What’s in the setup prompt?</summary>
+          <div class="prompt-wrap">
+            <p id="prompt">Set up https://github.com/makors/golem locally. Send me the localhost viewer link, tell me what you can do, then wait for my first goal before playing.</p>
+            <button class="copy" aria-live="polite"><svg aria-hidden="true"><use href="#sheets"/></svg><span>Copy setup prompt</span></button>
+          </div>
+          <p>If you’ve already accepted the Minecraft EULA, you can <a href="#quick-start">check the box above</a> before copying. Otherwise your agent should ask first.</p>
+        </details>
+        <details>
+          <summary>Who can see my game?</summary>
+          <p>The game and viewer run on your computer. Open the localhost link there to watch, rewind or take screenshots. Your game stays separate from our benchmarks. Your coding agent can still send game observations to its model provider.</p>
+        </details>
+        <details id="join">
+          <summary>How do I play alongside my agent?</summary>
+          <p>Open Minecraft Java 1.21.11 on the same computer with a different player name. Choose Multiplayer → Direct Connection and enter <strong>127.0.0.1:25565</strong>. You can also <a href="https://github.com/makors/golem/blob/main/docs/guide.md#join-the-server">join from another computer</a> over SSH.</p>
+        </details>
+        <details>
+          <summary>Can I come back to the same world?</summary>
+          <p>Yes. Ask your agent to run <code>./mca up</code> and <code>./mca brief</code> to rejoin and pick up where you left off. In solo play, the world pauses between scripts.</p>
+        </details>
+        <details>
+          <summary>What does it cost?</summary>
+          <p>Golem is free to run. Your coding agent uses its usual subscription or API credits. Longer sessions can add up, so <a href="https://github.com/makors/golem/blob/main/docs/guide.md#what-it-costs">check the cost examples</a> before leaving it to play unattended.</p>
+        </details>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <a href="#top" aria-label="Golem, back to top"><img src="assets/golem/wordmark.svg" width="195" height="56" alt="Golem"></a>
+    <a class="link" href="#top"><span>Back to top</span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 21V3m-7 7 7-7 7 7"/></svg></a>
+  </footer>
 
   <dialog id="film" aria-labelledby="film-title">
     <div class="dialog-head">
@@ -299,7 +421,7 @@
     const original = promptText.textContent
     const eula = document.querySelector('#eula')
     const buttons = document.querySelectorAll('.copy')
-    const about = document.querySelector('#about')
+    const preview = document.querySelector('#setup-prompt')
     const film = document.querySelector('#film')
     const video = document.querySelector('#session')
     let timer
@@ -325,10 +447,11 @@
       try {
         await navigator.clipboard.writeText(value)
       } catch {
-        if (!about.open) about.showModal()
+        preview.open = true
         const selection = window.getSelection()
         selection.selectAllChildren(promptText)
         if (!document.execCommand('copy')) {
+          promptText.scrollIntoView({ block: 'center' })
           feedback('Select and copy above')
           return
         }
@@ -339,12 +462,22 @@
     }
     buttons.forEach(button => button.addEventListener('click', copyPrompt))
 
-    document.querySelector('#learn').addEventListener('click', () => about.showModal())
     function play() {
       if (!film.open) film.showModal()
       video.play().catch(() => {}) // Native controls remain available if autoplay is blocked.
     }
-    document.querySelector('#run').addEventListener('click', play)
+
+    function revealQuestion() {
+      const target = document.getElementById(location.hash.slice(1))
+      if (target instanceof HTMLDetailsElement) target.open = true
+    }
+    document.querySelector('a[href="#join"]').addEventListener('click', () => {
+      document.querySelector('#join').open = true
+    })
+    window.addEventListener('hashchange', revealQuestion)
+    revealQuestion()
+
+    document.querySelectorAll('[aria-controls="film"]').forEach(button => button.addEventListener('click', play))
     if (location.hash === '#run') play()
     film.addEventListener('close', () => {
       video.pause()
@@ -359,14 +492,12 @@
       const current = [...chapters].filter(button => video.currentTime >= Number(button.dataset.start)).pop()
       chapters.forEach(button => button.setAttribute('aria-pressed', button === current))
     })
-    for (const dialog of [film, about]) {
-      dialog.querySelector('.close').addEventListener('click', () => dialog.close())
-      dialog.addEventListener('click', event => {
-        if (event.target !== dialog) return
-        const rect = dialog.getBoundingClientRect()
-        if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) dialog.close()
-      })
-    }
+    film.querySelector('.close').addEventListener('click', () => film.close())
+    film.addEventListener('click', event => {
+      if (event.target !== film) return
+      const rect = film.getBoundingClientRect()
+      if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) film.close()
+    })
   </script>
 </body>
 </html>
