@@ -338,7 +338,7 @@ async def list_skills() -> str:
     items = []
     for p in sorted(SKILLS.glob("*.lua")):
         desc = []
-        for line in p.read_text().splitlines():
+        for line in p.read_text(encoding="utf-8").splitlines():
             if line.startswith("--"):
                 desc.append(line[2:].strip())
             else:
@@ -350,7 +350,7 @@ async def list_skills() -> str:
 async def read_skill(name: str) -> str:
     """Source of a saved skill."""
     try:
-        return _skill_path(name).read_text()
+        return _skill_path(name).read_text(encoding="utf-8")
     except (BridgeError, FileNotFoundError) as e:
         return err(e)
 
@@ -369,7 +369,7 @@ async def save_skill(name: str, description: str, source: str) -> str:
         p.rename(SKILLS / f"{name}.v{n}.lua.bak")
     header = "\n".join("-- " + line for line in description.strip().splitlines())
     body = source if not source.startswith("--") else source
-    p.write_text(f"{header}\n-- saved {datetime.now():%Y-%m-%d %H:%M}\n{body}\n")
+    p.write_text(f"{header}\n-- saved {datetime.now():%Y-%m-%d %H:%M}\n{body}\n", encoding="utf-8")
     try:
         await call("/note", {"message": f"saved skill {name}: {description.splitlines()[0][:120]}"})
     except BridgeError:
@@ -381,7 +381,7 @@ async def write_report(markdown: str, goal_complete: bool = False) -> str:
     """Write the session report the user reads when they come back: what you built (with coordinates), what failed, what you learned, skills added or changed, and what to do next. Set goal_complete=true only after verifying the full goal. This prevents unattended restarts."""
     REPORTS.mkdir(parents=True, exist_ok=True)
     p = REPORTS / f"{datetime.now():%Y-%m-%d_%H%M}.md"
-    p.write_text(markdown.strip() + "\n")
+    p.write_text(markdown.strip() + "\n", encoding="utf-8")
     if goal_complete:
         (REPORTS / ".goal-complete").touch()
     try:
@@ -416,7 +416,7 @@ async def run(source: str = "", skill: str = "", wait_seconds: float = 30,
         return [err(ValueError("provide either source or skill"))]
     if skill:
         try:
-            source = _skill_path(skill).read_text()
+            source = _skill_path(skill).read_text(encoding="utf-8")
         except (BridgeError, OSError) as e:
             return [err(e)]
     if arena:
@@ -448,7 +448,7 @@ async def skills(action: Literal["list", "read", "save"] = "list", name: str = "
 
 async def docs(topic: str = "") -> str:
     """Read the Lua API. Optionally filter by section or function name, e.g. movement, build, craft."""
-    text = API_DOC.read_text()
+    text = API_DOC.read_text(encoding="utf-8")
     if not topic.strip():
         return text
     sections = re.split(r"(?m)(?=^## )", text)

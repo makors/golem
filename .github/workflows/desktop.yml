@@ -21,6 +21,8 @@ jobs:
       - uses: astral-sh/setup-uv@v6
       - name: Test native commands, process lifecycle and local-only setup
         run: uv run --no-project --python 3.12 --with psutil==7.2.2 --with filelock server/test_desktop.py
+      - name: Test agent commands and MCP
+        run: uv run --project agent --locked --python 3.12 python -m unittest discover -s agent/tests
       - name: Check the Minecraft launcher
         run: uv tool run portablemc==5.0.6 --version
       - name: Build and test the mod through the desktop launcher

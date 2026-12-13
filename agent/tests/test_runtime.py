@@ -13,8 +13,16 @@ from mca_agent.mcp_server import ROOT
 class RuntimeTests(unittest.IsolatedAsyncioTestCase):
     @asynccontextmanager
     async def session(self):
-        params = StdioServerParameters(command=str(ROOT / "mca"), args=["mcp"],
-            env={"MCA_CLIENT_PORT": os.getenv("MCA_CLIENT_PORT", "25581")})
+        cmd, args = str(ROOT / "mca"), ["mcp"]
+        if os.name == "nt":
+            # Stdio clients need an executable, not a PowerShell or cmd script.
+            cmd = "uv"
+            args = ["run", "--quiet", "--python", "3.12", "--script", str(ROOT / "server/desktop.py"), "mcp"]
+        params = StdioServerParameters(command=cmd, args=args, env={
+            "MCA_CLIENT_PORT": os.getenv("MCA_CLIENT_PORT", "25581"),
+            "MCA_DESKTOP": os.getenv("MCA_DESKTOP", ""),
+            "MCA_RUN": os.getenv("MCA_RUN", str(ROOT / "run")),
+        })
         async with stdio_client(params) as streams, ClientSession(*streams) as client:
             self.client = client
             await client.initialize()

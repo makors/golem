@@ -87,7 +87,9 @@ def java_home():
     candidates = [RUN / "jdk25"]
     if os.getenv("JAVA_HOME"):
         candidates.append(Path(os.environ["JAVA_HOME"]))
-    if javac := shutil.which("javac"):
+    javac = shutil.which("javac")
+    # On a stock Mac this is a stub that opens a system installation dialog.
+    if javac and not (sys.platform == "darwin" and javac == "/usr/bin/javac"):
         candidates.append(Path(javac).resolve().parents[1])
     for home in candidates:
         compiler = home / ("bin/javac.exe" if WIN else "bin/javac")

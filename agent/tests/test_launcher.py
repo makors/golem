@@ -2,22 +2,29 @@
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
+DESKTOP = sys.platform in ("win32", "darwin") or os.getenv("MCA_DESKTOP") == "1"
+ENTRY = ROOT / ("mca.cmd" if sys.platform == "win32" else "mca")
 
 
 class LauncherTests(unittest.TestCase):
     def setUp(self):
-        self.home = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.home = Path(self.enterContext(tempfile.TemporaryDirectory())) / "home"
+        self.home.mkdir()
         self.run_dir = self.home / "run"
 
     def invoke(self, *args, viewer="127.0.0.1:8101"):
         env = dict(os.environ, HOME=str(self.home), MCA_RUN=str(self.run_dir),
                    MCA_CLIENT_PORT="0", MCA_BODY="", MCA_VIEW_ADDR=viewer)
-        return subprocess.run([ROOT / "mca", *args], env=env, capture_output=True,
-                              text=True, timeout=5)
+        if DESKTOP:
+            # Keep uv's tool cache separate from the home used to detect launcher writes.
+            env.setdefault("UV_CACHE_DIR", str(self.home.parent / "uv-cache"))
+        return subprocess.run([ENTRY, *args], env=env, capture_output=True,
+                              encoding="utf-8", timeout=90 if DESKTOP else 5)
 
     def test_first_setup_checks_consent_before_writes(self):
         result = self.invoke("up")
@@ -36,7 +43,8 @@ class LauncherTests(unittest.TestCase):
         self.assertFalse(self.run_dir.exists())
 
     def test_help_is_read_only(self):
-        for args in [("--help",), ("setup", "--help"), ("start", "-h"), ("reset", "--help")]:
+        management = "stop" if DESKTOP else "reset"
+        for args in [("--help",), ("setup", "--help"), ("start", "-h"), (management, "--help")]:
             self.assertEqual(self.invoke(*args).returncode, 0)
         self.assertFalse(self.run_dir.exists())
 
@@ -50,5 +58,6 @@ class LauncherTests(unittest.TestCase):
     def test_bad_duration_never_launches(self):
         for duration in ("0", "-1", "4 days", "2+3", "1mfoo", ""):
             result = self.invoke("play", "build", duration)
-            self.assertIn("positive duration", result.stderr)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("invalid choice" if DESKTOP else "positive duration", result.stderr)
         self.assertFalse(self.run_dir.exists())
